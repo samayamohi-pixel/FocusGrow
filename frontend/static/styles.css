@@ -134,7 +134,10 @@
     .onboard-logo { font-size: 1.8rem; }
     .greeting { font-size: 1.35rem; }
     .streak-grid { gap: 4px; }
-    .challenge-stats { gap: 8px; }
+    .challenge-input-card { padding: 1.1rem; }
+    .challenge-stats { gap: 6px; }
+    .c-stat { padding: 0.7rem 0.35rem; min-width: 0; }
+    .c-stat-value { font-size: 1.15rem; }
     .chat-input-row { gap: 6px; }
   }
 
@@ -146,6 +149,8 @@
     .page {
       padding: 1rem 0.65rem 6rem;
     }
+    .challenge-input-card { padding: 0.9rem; }
+    .c-stat { padding: 0.6rem 0.25rem; }
   }
 
   .page {
@@ -650,6 +655,7 @@
   .add-task-input-row { display: flex; gap: 8px; }
   .add-task-input {
     flex: 1;
+    min-width: 0;
     background: var(--surface2);
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -732,8 +738,8 @@
   .streak-day.done { background: rgba(74,222,128,0.2); border-color: var(--green); color: var(--green); }
   .streak-day.today { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(251,191,36,0.3); }
 
-  .challenge-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 1rem; }
-  .c-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; text-align: center; }
+  .challenge-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 1rem; width: 100%; }
+  .c-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; text-align: center; min-width: 0; }
   .c-stat-value { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800; color: var(--green); }
   .c-stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
 
