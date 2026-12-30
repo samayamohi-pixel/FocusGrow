@@ -17,6 +17,7 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+test-artifacts/
 .coverage
 htmlcov/
 

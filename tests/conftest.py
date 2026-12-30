@@ -10,6 +10,13 @@ import pytest
 from app import create_app
 
 
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+    setattr(item, "rep_" + rep.when, rep)
+
+
 @pytest.fixture()
 def app(tmp_path: Path):
     """Create an isolated Flask app backed by a temporary SQLite database."""

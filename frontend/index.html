@@ -82,6 +82,34 @@
   nav button .nav-icon { font-size: 1.1rem; }
   nav button.active { background: var(--green); color: #000; }
 
+  .task-skip-btn {
+    background: rgba(248,113,113,0.12);
+    border: 1px solid rgba(248,113,113,0.35);
+    color: var(--red);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .task-skip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .task-card.skipped { opacity: 0.55; }
+  .chat-reset-btn {
+    margin-left: auto;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .chat-reset-btn:hover { color: var(--text); border-color: var(--green); }
+
   button:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
@@ -139,7 +167,7 @@
   }
   .page.active { display: block; }
 
-  #page-onboarding {
+  #page-onboarding.active {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -959,11 +987,11 @@
       <div class="step-title">Hey there! 👋</div>
       <div class="step-sub">What should we call you?</div>
       <div class="form-group">
-        <label class="form-label">Your Name</label>
+        <label class="form-label" for="ob-name">Your Name</label>
         <input class="form-input" id="ob-name" placeholder="e.g. Ananya" />
       </div>
       <div class="form-group">
-        <label class="form-label">Your Age</label>
+        <label class="form-label" for="ob-age">Your Age</label>
         <input class="form-input" id="ob-age" type="number" placeholder="e.g. 20" min="10" max="100" />
       </div>
       <button class="btn-primary" onclick="nextStep(1)">Continue →</button>
@@ -973,7 +1001,7 @@
       <div class="step-title">Tell us about you ✨</div>
       <div class="step-sub">So we can personalize your experience</div>
       <div class="form-group">
-        <label class="form-label">Profession</label>
+        <label class="form-label" for="ob-profession">Profession</label>
         <div class="select-wrapper">
           <select class="form-select" id="ob-profession">
             <option value="">Select your profession</option>
@@ -991,7 +1019,7 @@
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">Main Interest / Goal</label>
+        <label class="form-label" for="ob-interest">Main Interest / Goal</label>
         <div class="select-wrapper">
           <select class="form-select" id="ob-interest">
             <option value="">What do you want to achieve?</option>
@@ -1307,6 +1335,7 @@
         <div class="chat-name">FocusGrow AI</div>
         <div class="chat-status">● Online · Ready to help</div>
       </div>
+      <button class="chat-reset-btn" id="chat-reset-btn" onclick="resetChat()" aria-label="Reset chat session">Reset</button>
     </div>
     <div class="chat-messages" id="chat-messages">
       <div class="msg bot">Hey! 👋 I'm your FocusGrow AI. Ask me to prioritize your tasks, reflect on your day, or motivate you. What's on your mind?</div>
@@ -1539,6 +1568,10 @@ async function toggleCheck(el) {
   const card = el.closest('.task-card');
   const taskId = card ? card.getAttribute('data-task-id') : null;
   const isChecking = !el.classList.contains('checked');
+  if (card && card.classList.contains('skipped')) {
+    showToast('Skipped tasks cannot be completed.', 'orange');
+    return;
+  }
 
   if (taskId && getAuthToken()) {
     if (!isChecking) {
@@ -1551,6 +1584,8 @@ async function toggleCheck(el) {
         body: JSON.stringify({ actual_mins: parseInt(card.getAttribute('data-duration') || '0', 10) || 0 })
       });
       el.classList.add('checked');
+      const skipBtn = card.querySelector('.task-skip-btn');
+      if (skipBtn) skipBtn.disabled = true;
       if (typeof res.xp === 'number') userData.xp = res.xp;
       else userData.xp += (res.xp_awarded || 50);
       tasksDone++;
@@ -2145,17 +2180,17 @@ async function addTask() {
     });
     const tasks = data.tasks || [];
 
-    loading.style.display = 'none';
-    btn.disabled = false;
     input.value = '';
 
-    if (tasks.length === 0) { showToast('Could not parse tasks. Try again.'); return; }
-
-    displayAITasks(tasks);
-    addTasksToMatrix(tasks);
+    if (tasks.length === 0) {
+      loading.style.display = 'none';
+      btn.disabled = false;
+      showToast('Could not parse tasks. Try again.');
+      return;
+    }
 
     let savedIds = [];
-    // Persist generated tasks to DB when authenticated
+    // Persist generated tasks to DB when authenticated before displaying final results
     if (getAuthToken()) {
       try {
         const saved = await apiFetch('/api/tasks/save', {
@@ -2165,7 +2200,12 @@ async function addTask() {
         savedIds = Array.isArray(saved.task_ids) ? saved.task_ids : [];
       } catch {}
     }
+
+    addTasksToMatrix(tasks);
     addTasksToList(tasks, savedIds);
+    displayAITasks(tasks);
+    loading.style.display = 'none';
+    btn.disabled = false;
   } catch (e) {
     loading.style.display = 'none';
     btn.disabled = false;
@@ -2241,7 +2281,13 @@ function addSimpleTask(name, type, taskId = null) {
 
   const check = document.createElement('div');
   check.className = 'task-check';
+  check.setAttribute('role', 'button');
+  check.setAttribute('tabindex', '0');
+  check.setAttribute('aria-label', `Complete task: ${name}`);
   check.addEventListener('click', (e) => { e.stopPropagation(); toggleCheck(check); });
+  check.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleCheck(check); }
+  });
 
   const info = document.createElement('div');
   info.className = 'task-info';
@@ -2258,11 +2304,42 @@ function addSimpleTask(name, type, taskId = null) {
   badge.textContent = safeType === 'static' ? '25 min' : 'Physical';
 
   card.append(check, info, badge);
+  if (taskId) {
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'task-skip-btn';
+    skipBtn.textContent = 'Skip';
+    skipBtn.setAttribute('aria-label', `Skip task: ${name}`);
+    skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipTaskCard(card, skipBtn, check); });
+    card.appendChild(skipBtn);
+  }
   if (safeType === 'static') {
-    card.addEventListener('click', function(e) { if (!e.target.classList.contains('task-check')) openTimer(card); });
+    card.addEventListener('click', function(e) {
+      if (!e.target.classList.contains('task-check') && !e.target.classList.contains('task-skip-btn') && !card.classList.contains('skipped')) {
+        openTimer(card);
+      }
+    });
   }
   list.appendChild(card);
   switchTab(safeType);
+}
+
+async function skipTaskCard(card, skipBtn, checkEl) {
+  const taskId = card.getAttribute('data-task-id');
+  if (!taskId || !getAuthToken() || skipBtn.disabled) return;
+  try {
+    const res = await apiFetch(`/api/tasks/skip/${encodeURIComponent(taskId)}`, { method: 'POST', body: JSON.stringify({}) });
+    if (typeof res.hp === 'number') userData.hp = res.hp;
+    else userData.hp = Math.max(0, userData.hp - (res.hp_deducted || 10));
+    card.classList.add('skipped');
+    skipBtn.disabled = true;
+    skipBtn.textContent = 'Skipped';
+    checkEl.setAttribute('aria-disabled', 'true');
+    updateStats();
+    showToast(`-${res.hp_deducted || 10} HP · Task skipped.`, 'red');
+  } catch (err) {
+    showToast(err.message || 'Could not skip task.', 'red');
+  }
 }
 
 // ══════════════════════════ CHALLENGE ══════════════════════════
@@ -2431,6 +2508,21 @@ async function sendChat() {
     typing.remove();
     appendMsg('Having trouble connecting. Keep focused — I\'ll be back! 🌱', 'bot');
   }
+}
+
+async function resetChat() {
+  const oldSessionId = chatSessionId;
+  try {
+    await apiFetch('/api/chatbot/reset', {
+      method: 'POST',
+      body: JSON.stringify({ session_id: oldSessionId })
+    });
+  } catch {}
+  chatSessionId = _generateSessionId();
+  const container = document.getElementById('chat-messages');
+  container.textContent = '';
+  appendMsg("Chat reset. Hey! 👋 What's on your mind?", 'bot');
+  showToast('Chat session cleared.', 'green');
 }
 
 function appendMsg(text, cls) {
