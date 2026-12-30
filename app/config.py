@@ -49,7 +49,14 @@ def _parse_int(value: str | None, default: int, min_val: int = 1) -> int:
 
 def _resolve_db_path() -> str:
     raw = os.getenv("DATABASE_PATH", "").strip()
-    return str(Path(raw or (BASE_DIR / "focusgrow.db")).expanduser().resolve())
+    if raw:
+        return str(Path(raw).expanduser().resolve())
+    if os.getenv("VERCEL"):
+        logger.warning(
+            "Using ephemeral SQLite at /tmp/focusgrow.db on Vercel (DEMO ONLY — data is not persistent across invocations or redeploys)."
+        )
+        return "/tmp/focusgrow.db"
+    return str((BASE_DIR / "focusgrow.db").resolve())
 
 
 class BaseConfig:
@@ -126,7 +133,9 @@ CONFIG_MAP: dict[str, type[BaseConfig]] = {
 
 def get_config(config_name: str | None = None) -> BaseConfig:
     """Build a configuration instance dynamically from current environment variables."""
-    name = (config_name or os.getenv("FLASK_ENV") or "development").strip().lower()
+    name = (
+        config_name or os.getenv("FLASK_ENV") or os.getenv("ENV") or "development"
+    ).strip().lower()
     cls = CONFIG_MAP.get(name, DevelopmentConfig)
     cfg = cls()
 

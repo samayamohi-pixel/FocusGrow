@@ -131,6 +131,24 @@ FLASK_ENV=production SECRET_KEY=<strong-random-hex> CORS_ORIGINS=https://your-do
 
 > Note: On Windows, `gunicorn` is not natively supported; use Waitress (`pip install waitress && waitress-serve --port=5000 wsgi:app`) or deploy on Linux.
 
+## Vercel Deployment (Demo / Staging)
+
+FocusGrow includes `vercel.json` targeting `wsgi.py` on Vercel's Python/Flask runtime (Fluid Compute).
+
+> **Important Database Warning**: Vercel serverless functions use ephemeral filesystems. When `VERCEL=1` is detected and `DATABASE_PATH` is unset, FocusGrow writes SQLite to `/tmp/focusgrow.db`. This is **temporary/demo-only** — data may disappear between cold starts, serverless invocations, or deployments. For persistent multi-user production storage, migrate to managed PostgreSQL (Vercel Marketplace Neon / Supabase) and configure `DATABASE_URL`.
+
+### Vercel Environment Variables
+
+| Variable | Demo/Staging | Production |
+| --- | --- | --- |
+| `FLASK_ENV` (or `ENV`) | `staging` | `production` |
+| `SECRET_KEY` | Strong random secret | **Required** (≥16 chars, persistent) |
+| `CORS_ORIGINS` | `https://<actual-vercel-domain>` | `https://<actual-vercel-domain>` (no `*`) |
+| `RATE_LIMIT_BACKEND` | `memory` (demo only) | `redis` (add `redis` to `requirements.txt`) |
+| `RATE_LIMIT_REDIS_URL` | *(empty)* | **Required** managed Redis URL |
+| `DATABASE_URL` | *(empty)* | Managed PostgreSQL URL (once migrated) |
+| `GROQ_API_KEY` | Optional | Optional (falls back cleanly when unset) |
+
 ## Troubleshooting
 
 - **Missing `GROQ_API_KEY` warning on startup**: Expected if you are running offline. All AI features gracefully use deterministic fallbacks.

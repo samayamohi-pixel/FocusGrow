@@ -98,6 +98,19 @@ def test_logout_endpoint_returns_safe_message(client):
     assert "token" in res.get_json()["message"].lower()
 
 
+def test_vercel_env_uses_ephemeral_tmp_db_path(monkeypatch):
+    from app.config import get_config
+
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    monkeypatch.delenv("FLASK_ENV", raising=False)
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("VERCEL", "1")
+    cfg = get_config()
+    assert cfg.ENV == "staging"
+    assert cfg.DEBUG is False
+    assert cfg.DATABASE_PATH == "/tmp/focusgrow.db"
+
+
 def test_token_tampering_and_expiration(app, client, auth_user):
     uid, _ = auth_user
     # Invalid / forged signature
