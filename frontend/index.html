@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FocusGrow 🌱</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<canvas id="star-canvas"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Focus mode badge -->
+<div class="focus-mode-badge" id="focus-badge">
+  <div class="focus-dot"></div>
+  FOCUS MODE
+</div>
+
+<!-- ══════════════════════════ DISTRACTION OVERLAY (NEW) ══════════════════════════ -->
+<div class="distraction-overlay" id="distraction-overlay">
+  <div class="distraction-icon" id="distraction-icon">😤</div>
+  <div class="distraction-title" id="distraction-title">Caught you slipping!</div>
+  <div class="distraction-sub" id="distraction-sub">
+    You left your focus session.<br>Were you distracted or was it relevant to your task?
+  </div>
+
+  <div class="distraction-streak">
+    <div class="distraction-streak-count" id="distraction-count">0</div>
+    <div>distractions this session</div>
+  </div>
+
+  <!-- Break task card (shown if user admits distraction) -->
+  <div class="break-task-card" id="break-task-card">
+    <div class="break-task-header">
+      <div class="break-task-title" id="break-task-title">Loading task...</div>
+      <div class="break-task-tier" id="break-task-tier-badge">Medium</div>
+    </div>
+    <div class="break-task-instruction" id="break-task-instruction">Generating your re-engagement task...</div>
+    <div class="break-task-hint" id="break-task-hint"></div>
+    <div class="break-task-timer-bar">
+      <div class="break-task-timer-fill" id="break-task-timer-fill" style="width:100%"></div>
+    </div>
+    <div class="break-answer-row">
+      <input class="break-answer-input" id="break-answer-input" aria-label="Break task answer" placeholder="Your answer..." />
+      <button class="break-submit-btn" id="break-submit-btn" type="button">Submit</button>
+    </div>
+    <div class="break-result" id="break-result"></div>
+  </div>
+
+  <div class="distraction-buttons" id="distraction-buttons">
+    <button class="btn-distracted" id="btn-distracted" type="button">😔 Yes, I got distracted</button>
+    <button class="btn-back-focused" id="btn-back-focused" type="button">✅ No, it was work-related</button>
+  </div>
+
+  <div id="distraction-ai-loading" class="ai-loading" style="display:none;">
+    <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+    Generating your re-entry task...
+  </div>
+</div>
+
+<!-- ══════════════════════════ TIMER OVERLAY ══════════════════════════ -->
+<div class="timer-overlay" id="timer-overlay">
+  <div class="timer-task-name" id="timer-task-name">Studying for AI Exam</div>
+  <div style="color:var(--muted);font-size:0.78rem;margin-bottom:1rem;">Pomodoro 1/3</div>
+  <div class="timer-circle">
+    <svg width="226" height="226" viewBox="0 0 226 226">
+      <circle cx="113" cy="113" r="106" fill="none" stroke="rgba(96,165,250,0.1)" stroke-width="3"/>
+      <circle id="timer-progress" cx="113" cy="113" r="106" fill="none" stroke="#60a5fa" stroke-width="3"
+        stroke-dasharray="666" stroke-dashoffset="0" stroke-linecap="round"/>
+    </svg>
+    <div class="timer-display" id="timer-display">25:00</div>
+    <div class="timer-label">FOCUS TIME</div>
+  </div>
+  <div class="timer-controls">
+    <button class="timer-btn start" id="timer-start-btn" type="button">▶ Start</button>
+    <button class="timer-btn" id="timer-reset-btn" type="button">↺ Reset</button>
+  </div>
+  <button class="timer-btn emergency" id="timer-emergency-btn" type="button">🚨 Emergency Exit (−10 HP)</button>
+  <!-- <div class="ai-penalty" id="ai-penalty">
+    <div class="ai-penalty-title">⚡ Penalty Task</div>
+    <div class="ai-penalty-task" id="penalty-task-text">Loading...</div>
+    <button class="btn-primary" id="timer-close-btn" type="button" style="margin-top:12px;font-size:0.82rem;padding:10px;">Accept & Close</button>
+  </div> -->
+  <div class="ai-penalty" id="ai-penalty">
+    <div class="ai-penalty-title">⚡ Penalty Task</div>
+    <div class="ai-penalty-task" id="penalty-task-text">Loading...</div>
+    <input 
+        class="form-input" 
+        id="penalty-answer-input" 
+        placeholder="Type your answer here..." 
+        style="margin-top:12px;background:rgba(255,255,255,0.08);"
+    />
+    <div id="penalty-result" style="font-size:0.8rem;margin-top:8px;min-height:18px;"></div>
+    <button 
+        class="btn-primary" 
+        style="margin-top:10px;font-size:0.82rem;padding:10px;display:block;width:100%;position:relative;z-index:10;"
+        id="penalty-submit-btn" type="button">
+        Submit Answer ✓
+    </button>
+    </div>
+</div>
+
+<!-- ══════════════════════════ ONBOARDING ══════════════════════════ -->
+<div class="page active" id="page-onboarding">
+  <div class="sapling-center">🌱</div>
+  <div class="onboard-logo">FocusGrow</div>
+  <div class="onboard-tagline">Focus · Finish · Flourish</div>
+
+  <div class="step-indicator">
+    <div class="step-dot active" id="dot-1"></div>
+    <div class="step-dot" id="dot-2"></div>
+    <div class="step-dot" id="dot-3"></div>
+    <div class="step-dot" id="dot-4"></div>
+  </div>
+
+  <div class="onboard-card">
+    <div class="onboard-step active" id="step-1">
+      <div class="step-title">Hey there! 👋</div>
+      <div class="step-sub">What should we call you?</div>
+      <div class="form-group">
+        <label class="form-label" for="ob-name">Your Name</label>
+        <input class="form-input" id="ob-name" placeholder="e.g. Ananya" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ob-age">Your Age</label>
+        <input class="form-input" id="ob-age" type="number" placeholder="e.g. 20" min="10" max="100" />
+      </div>
+      <button class="btn-primary" data-next-step="1" type="button">Continue →</button>
+    </div>
+
+    <div class="onboard-step" id="step-2">
+      <div class="step-title">Tell us about you ✨</div>
+      <div class="step-sub">So we can personalize your experience</div>
+      <div class="form-group">
+        <label class="form-label" for="ob-profession">Profession</label>
+        <div class="select-wrapper">
+          <select class="form-select" id="ob-profession">
+            <option value="">Select your profession</option>
+            <option>Student</option>
+            <option>Software Engineer</option>
+            <option>Designer</option>
+            <option>Entrepreneur</option>
+            <option>Researcher</option>
+            <option>Freelancer</option>
+            <option>Teacher / Educator</option>
+            <option>Healthcare Professional</option>
+            <option>Artist / Creator</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ob-interest">Main Interest / Goal</label>
+        <div class="select-wrapper">
+          <select class="form-select" id="ob-interest">
+            <option value="">What do you want to achieve?</option>
+            <option>Academic Excellence</option>
+            <option>Build Better Habits</option>
+            <option>Career Growth</option>
+            <option>Health & Fitness</option>
+            <option>Creative Projects</option>
+            <option>Work-Life Balance</option>
+            <option>Financial Goals</option>
+            <option>Personal Development</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary" data-next-step="2" type="button">Continue →</button>
+    </div>
+
+    <div class="onboard-step" id="step-3">
+      <div class="step-title">Your distractions? 🎯</div>
+      <div class="step-sub">We'll help you stay away from these</div>
+      <div class="form-group">
+        <label class="form-label">Common Distractions</label>
+        <div class="multi-select" id="distraction-chips">
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📱 Instagram</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">▶️ YouTube</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">💬 WhatsApp</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🎮 Gaming</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📺 Netflix</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🐦 Twitter/X</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🎵 Spotify</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🛍️ Online Shopping</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📰 News Apps</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">💭 Day-Dreaming</div>
+        </div>
+      </div>
+      <button class="btn-primary" data-next-step="3" type="button">Continue →</button>
+    </div>
+
+    <div class="onboard-step" id="step-4">
+      <div class="sapling-center" style="font-size:3rem;margin:0.5rem 0;">🌿</div>
+      <div class="step-title" style="text-align:center;">Almost there! 🚀</div>
+      <div class="step-sub" style="text-align:center;">FocusGrow will watch your focus sessions</div>
+      <div style="margin:1rem 0;display:flex;flex-direction:column;gap:8px;">
+        <div style="color:var(--green);font-size:0.85rem;">✅ Detect when you switch tabs</div>
+        <div style="color:var(--green);font-size:0.85rem;">✅ Ask if you were distracted</div>
+        <div style="color:var(--green);font-size:0.85rem;">✅ Give you a re-entry task if yes</div>
+        <div style="color:var(--green);font-size:0.85rem;">✅ Track your distraction patterns</div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--muted);text-align:center;margin-bottom:1rem;">No app blocking — pure behavioral accountability.</div>
+      <button class="btn-primary" id="complete-onboarding-btn" type="button">🌱 Start Growing</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ HOME ══════════════════════════ -->
+<div class="page" id="page-home">
+  <div class="page-header fade-in" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+    <div>
+      <div class="greeting">Good morning, <span id="user-name-display">Ananya</span>! 🌿</div>
+      <div class="sub-greeting">Let's make today count.</div>
+    </div>
+    <button class="chat-reset-btn" id="logout-btn" type="button" aria-label="Log out and clear session">Log out</button>
+  </div>
+
+  <div class="stat-row fade-in">
+    <div class="stat-card hp">
+      <div class="stat-label">❤️ HP</div>
+      <div class="stat-value" id="home-hp">85</div>
+      <div style="font-size:0.7rem;color:var(--muted);">/100</div>
+      <div class="stat-bar"><div class="stat-bar-fill hp-bar" id="hp-bar-fill" style="width:85%"></div></div>
+    </div>
+    <div class="stat-card xp">
+      <div class="level-badge" id="level-badge">Lv 7</div>
+      <div class="stat-label">⭐ XP</div>
+      <div class="stat-value" id="home-xp">1200</div>
+      <div style="font-size:0.7rem;color:var(--muted);">this week</div>
+      <div class="stat-bar"><div class="stat-bar-fill xp-bar" id="xp-bar-fill" style="width:60%"></div></div>
+    </div>
+  </div>
+
+  <!-- Distraction stats card (NEW) -->
+  <div class="distraction-log fade-in" id="distraction-log-home">
+    <div class="distraction-log-title">📊 Today's Focus Score</div>
+    <div style="display:flex;gap:1rem;margin-bottom:0.8rem;">
+      <div style="flex:1;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--orange)" id="home-distraction-count">0</div>
+        <div style="font-size:0.7rem;color:var(--muted);">Distractions caught</div>
+      </div>
+      <div style="flex:1;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--green)" id="home-focus-score">100</div>
+        <div style="font-size:0.7rem;color:var(--muted);">Focus score</div>
+      </div>
+      <div style="flex:1;text-align:center;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--purple)" id="home-tasks-done">0</div>
+        <div style="font-size:0.7rem;color:var(--muted);">Tasks done</div>
+      </div>
+    </div>
+    <div id="distraction-log-list"></div>
+  </div>
+
+  <div class="section-title">Today's Focus ✦</div>
+  <div id="home-tasks">
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Study for AI Exam</div><div class="task-meta">9:00 AM · 2 hours</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">Static</span>
+    </div>
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Morning Workout</div><div class="task-meta">7:00 AM · 45 min</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
+    </div>
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Math Assignment</div><div class="task-meta">11:00 AM · 1.5 hours</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">Static</span>
+    </div>
+  </div>
+
+  <div class="sapling-card fade-in">
+    <div class="sapling-emoji" id="home-sapling">🌱</div>
+    <div class="sapling-info">
+      <div class="sapling-title">Your Focus Sapling</div>
+      <div class="sapling-sub">Day 5 of 21 · 21-Day Challenge</div>
+      <div class="sapling-stage">
+        <div class="stage-dot lit"></div><div class="stage-dot lit"></div><div class="stage-dot lit"></div>
+        <div class="stage-dot lit"></div><div class="stage-dot lit"></div><div class="stage-dot"></div><div class="stage-dot"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ TASKS ══════════════════════════ -->
+<div class="page" id="page-tasks">
+  <div class="page-header">
+    <div class="greeting">Task <span>Planner</span> 📋</div>
+    <div class="sub-greeting">AI-optimized schedule</div>
+  </div>
+
+  <div class="section-title">Eisenhower Matrix</div>
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:4px;margin-bottom:4px;">
+    <div style="width:20px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;">
+      <div style="font-size:0.6rem;color:var(--muted);font-family:'Syne',sans-serif;">URGENT</div>
+      <div style="font-size:0.6rem;color:var(--muted);font-family:'Syne',sans-serif;">NOT URGENT</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:6px;">
+    <div style="display:flex;flex-direction:column;justify-content:space-around;">
+      <div style="font-size:0.6rem;color:var(--muted);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-family:'Syne',sans-serif;">IMPORTANT</div>
+      <div style="font-size:0.6rem;color:var(--muted);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;font-family:'Syne',sans-serif;">NOT IMP</div>
+    </div>
+    <div class="matrix-grid" id="matrix-grid">
+      <div class="matrix-cell do-first">
+        <div class="matrix-label">🔴 Do First</div>
+        <div id="matrix-do-first"><div class="matrix-mini-task"><span>📚</span> Study for AI Exam</div><div class="matrix-mini-task"><span>📝</span> Math Assignment</div></div>
+      </div>
+      <div class="matrix-cell schedule">
+        <div class="matrix-label">🔵 Schedule</div>
+        <div id="matrix-schedule"><div class="matrix-mini-task"><span>📖</span> Read 20 pages</div></div>
+      </div>
+      <div class="matrix-cell delegate">
+        <div class="matrix-label">🟡 Delegate</div>
+        <div id="matrix-delegate"><div class="matrix-mini-task"><span>👥</span> Group Project</div></div>
+      </div>
+      <div class="matrix-cell eliminate">
+        <div class="matrix-label">⚪ Eliminate</div>
+        <div id="matrix-eliminate"><div class="matrix-mini-task"><span>📱</span> Random scrolling</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title" style="margin-top:1.5rem;">Your Tasks</div>
+  <div class="tabs">
+    <button class="tab-btn active static" data-task-tab="static" type="button">💻 Static</button>
+    <button class="tab-btn physical" data-task-tab="physical" type="button">🏃 Physical</button>
+  </div>
+
+  <div class="task-list" id="static-tasks">
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Study for AI Exam" data-duration="25">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Study for AI Exam</div><div class="task-meta">9:00 AM · 2 hours · Pomodoro</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">25 min</span>
+    </div>
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Math Assignment" data-duration="25">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Math Assignment</div><div class="task-meta">11:00 AM · 1.5 hours</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">25 min</span>
+    </div>
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Read 20 Pages" data-duration="20">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Read 20 Pages</div><div class="task-meta">1:00 PM · 45 min</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">20 min</span>
+    </div>
+  </div>
+
+  <div class="task-list" id="physical-tasks" style="display:none;">
+    <div class="task-card physical-task sample-card" data-sample="true" data-name="Morning Workout" data-duration="45">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Morning Workout</div><div class="task-meta">7:00 AM · 45 min</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
+    </div>
+    <div class="task-card physical-task sample-card" data-sample="true" data-name="Evening Walk" data-duration="30">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
+      <div class="task-info"><div class="task-name">Evening Walk</div><div class="task-meta">6:00 PM · 30 min</div></div>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
+    </div>
+  </div>
+
+  <div class="add-task-bar">
+    <div class="add-task-title">+ Add Task (AI will prioritize it)</div>
+    <div class="add-task-input-row">
+      <input class="add-task-input" id="new-task-input" aria-label="Task brain dump" placeholder="Brain dump your tasks..." />
+      <button class="voice-btn" id="voice-btn" type="button" title="Voice input" aria-label="Toggle voice input for tasks">🎙️</button>
+    </div>
+    <button class="submit-task-btn" id="add-task-btn" type="button">✨ Let AI Prioritize & Add</button>
+    <div id="task-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
+      <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+      AI is prioritizing your tasks...
+    </div>
+    <div class="ai-tasks-result" id="ai-tasks-result"></div>
+  </div>
+
+  <div class="preview-card" id="coaching-previews">
+    <div class="section-title" style="margin:0 0 0.5rem;">Focus Coaching Previews ✨</div>
+
+    <div class="preview-section">
+      <div class="add-task-title" style="margin-bottom:6px;">Pomodoro Notification Preview</div>
+      <div class="preview-row">
+        <input class="add-task-input" id="notif-task-input" aria-label="Task name for notification preview" placeholder="e.g. Study calculus" style="flex:1;min-width:140px;" />
+        <button class="submit-task-btn" id="notif-preview-btn" type="button" style="width:auto;margin-top:0;padding:10px 14px;">Preview</button>
+      </div>
+      <div id="notif-preview-loading" class="ai-loading" style="display:none;margin-top:8px;">
+        <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+        Generating notifications…
+      </div>
+      <div id="notif-preview-result" class="preview-result" aria-live="polite"></div>
+    </div>
+
+    <div class="preview-section">
+      <div class="add-task-title" style="margin-bottom:6px;">Physical Nudge Preview</div>
+      <div class="preview-row">
+        <select class="form-select" id="nudge-type-select" aria-label="Physical task type" style="flex:1;min-width:140px;padding:9px 12px;">
+          <option value="fitness">Fitness</option>
+          <option value="study">Study</option>
+          <option value="work">Work</option>
+          <option value="errands">Errands</option>
+          <option value="general">General</option>
+        </select>
+        <button class="submit-task-btn" id="nudge-preview-btn" type="button" style="width:auto;margin-top:0;padding:10px 14px;">Get Nudge</button>
+      </div>
+      <div class="nudge-progress-wrap">
+        <label for="nudge-progress-input">Progress:</label>
+        <input type="range" id="nudge-progress-input" min="0" max="100" value="50" aria-label="Task progress percentage" />
+        <span id="nudge-progress-label">50%</span>
+      </div>
+      <div id="nudge-preview-loading" class="ai-loading" style="display:none;margin-top:8px;">
+        <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+        Fetching nudge…
+      </div>
+      <div id="nudge-preview-result" class="preview-result" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ CHALLENGE ══════════════════════════ -->
+<div class="page" id="page-challenge">
+  <div class="page-header">
+    <div class="greeting">21-Day <span>Challenge</span> 🌳</div>
+    <div class="sub-greeting">Build a habit. Grow your tree.</div>
+  </div>
+
+  <div class="challenge-input-card fade-in">
+    <div class="challenge-input-title">What habit do you want to build?</div>
+    <div class="challenge-input-sub">Speak or type your 21-day challenge</div>
+    <div class="add-task-input-row">
+      <input class="add-task-input" id="habit-input" aria-label="21-day habit name" placeholder="e.g. Read 20 pages every day…" />
+      <button class="voice-btn" id="voice-habit-btn" type="button" title="Voice input" aria-label="Voice input for habit">🎙️</button>
+    </div>
+    <button class="submit-task-btn" id="start-challenge-btn" type="button">🌱 Start 21-Day Challenge</button>
+  </div>
+
+  <div class="tree-stage-container fade-in">
+    <div class="tree-display" id="tree-emoji">🌿</div>
+    <div class="tree-stage-label" id="tree-stage-label">Young Sapling</div>
+    <div class="tree-days" id="tree-days-label">Day 5 of 21 · Current Habit: Read 20 pages</div>
+    <div class="streak-grid" id="streak-grid"></div>
+    <div class="challenge-stats">
+      <div class="c-stat"><div class="c-stat-value" id="c-days">5</div><div class="c-stat-label">Days Done</div></div>
+      <div class="c-stat"><div class="c-stat-value" id="c-hp" style="color:var(--red);">85</div><div class="c-stat-label">❤️ HP</div></div>
+      <div class="c-stat"><div class="c-stat-value" id="c-xp" style="color:var(--gold);">1200</div><div class="c-stat-label">⭐ XP</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ REFLECTION ══════════════════════════ -->
+<div class="page" id="page-reflection">
+  <div class="page-header">
+    <div class="greeting">Daily <span>Reflection</span> 🧘</div>
+    <div class="sub-greeting">Grow your wisdom tree.</div>
+  </div>
+
+  <div class="chakra-container fade-in">
+    <div class="chakra-placeholder">
+      <div class="chakra-emoji">🧘‍♀️</div>
+      <div class="chakra-label">Chakra visualization · Add your learnings below</div>
+    </div>
+  </div>
+
+  <div class="section-title">Add Today's Learning 💡</div>
+  <div class="learning-input-card">
+    <textarea class="learning-area" id="learning-input" aria-label="Daily reflection" placeholder="What did you learn today? AI will categorize it for you..." rows="3"></textarea>
+    <div style="display:flex;gap:8px;">
+      <button class="voice-btn" id="voice-learning-btn" type="button" title="Voice input" aria-label="Voice input for reflection">🎙️</button>
+      <button class="submit-task-btn" id="learning-btn" style="flex:1;margin-top:0;" type="button">✨ AI Categorize</button>
+    </div>
+    <div id="learning-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
+      <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+      Analyzing your reflection...
+    </div>
+  </div>
+
+  <div class="learning-tabs">
+    <div class="learning-tab active" data-learning-filter="all" role="button" tabindex="0">All</div>
+    <div class="learning-tab" data-learning-filter="Mental" role="button" tabindex="0">🧠 Mental</div>
+    <div class="learning-tab" data-learning-filter="Social" role="button" tabindex="0">👥 Social</div>
+    <div class="learning-tab" data-learning-filter="Physical" role="button" tabindex="0">💪 Physical</div>
+    <div class="learning-tab" data-learning-filter="Emotional" role="button" tabindex="0">💗 Emotional</div>
+    <div class="learning-tab" data-learning-filter="Spiritual" role="button" tabindex="0">✨ Spiritual</div>
+  </div>
+
+  <div class="learning-results" id="learning-results">
+    <div class="learning-item">
+      <div class="learning-dot" style="background:#6366f1;box-shadow:0 0 6px #6366f1;"></div>
+      <div style="flex:1;">Learned about neural networks and backpropagation</div>
+      <span style="font-size:0.65rem;color:#6366f1;font-family:'Syne',sans-serif;font-weight:700;">Mental</span>
+    </div>
+    <div class="learning-item">
+      <div class="learning-dot" style="background:#3b82f6;box-shadow:0 0 6px #3b82f6;"></div>
+      <div style="flex:1;">Had a great study session with friends</div>
+      <span style="font-size:0.65rem;color:#3b82f6;font-family:'Syne',sans-serif;font-weight:700;">Social</span>
+    </div>
+    <div class="learning-item">
+      <div class="learning-dot" style="background:#22c55e;box-shadow:0 0 6px #22c55e;"></div>
+      <div style="flex:1;">Completed 45 min workout, felt energized</div>
+      <span style="font-size:0.65rem;color:#22c55e;font-family:'Syne',sans-serif;font-weight:700;">Physical</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ CHATBOT ══════════════════════════ -->
+<div class="page" id="page-chat">
+  <div class="chat-container">
+    <div class="chat-header fade-in">
+      <div class="chat-avatar">🌱</div>
+      <div>
+        <div class="chat-name">FocusGrow AI</div>
+        <div class="chat-status">● Online · Ready to help</div>
+      </div>
+      <button class="chat-reset-btn" id="chat-reset-btn" type="button" aria-label="Reset chat session">Reset</button>
+    </div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="msg bot">Hey! 👋 I'm your FocusGrow AI. Ask me to prioritize your tasks, reflect on your day, or motivate you. What's on your mind?</div>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chat-input" aria-label="Message FocusGrow AI" placeholder="Ask anything…" />
+      <button class="send-btn" id="chat-send-btn" type="button" aria-label="Send message">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav aria-label="Primary navigation">
+  <button class="active" aria-label="Home" data-nav-page="home" type="button"><span class="nav-icon" aria-hidden="true">🏠</span>Home</button>
+  <button aria-label="Tasks" data-nav-page="tasks" type="button"><span class="nav-icon" aria-hidden="true">📋</span>Tasks</button>
+  <button aria-label="Challenge" data-nav-page="challenge" type="button"><span class="nav-icon" aria-hidden="true">🌳</span>Challenge</button>
+  <button aria-label="Reflect" data-nav-page="reflection" type="button"><span class="nav-icon" aria-hidden="true">🧘</span>Reflect</button>
+  <button aria-label="AI Assistant" data-nav-page="chat" type="button"><span class="nav-icon" aria-hidden="true">🤖</span>AI</button>
+</nav>
+
+<script src="/static/app.js" defer></script>
+</body>
+</html>
