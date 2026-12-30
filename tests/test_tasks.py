@@ -76,6 +76,31 @@ def test_skip_task_deducts_hp_once_and_blocks_completing_skipped(client, auth_us
     assert profile["hp"] == 90
 
 
+def test_completed_tasks_count_persists_accurately(client, auth_user):
+    _uid, headers = auth_user
+    ids = client.post(
+        "/api/tasks/save",
+        headers=headers,
+        json={
+            "tasks": [
+                {"task": "Done task", "type": "static", "quadrant": "Do First"},
+                {"task": "Skipped task", "type": "physical", "quadrant": "Schedule"},
+                {"task": "Pending task", "type": "static", "quadrant": "Schedule"},
+            ]
+        },
+    ).get_json()["task_ids"]
+
+    assert client.post(f"/api/tasks/complete/{ids[0]}", headers=headers, json={"actual_mins": 20}).status_code == 200
+    assert client.post(f"/api/tasks/complete/{ids[0]}", headers=headers, json={"actual_mins": 20}).status_code == 409
+    assert client.post(f"/api/tasks/skip/{ids[1]}", headers=headers).status_code == 200
+
+    data = client.get("/api/tasks/get-user", headers=headers).get_json()
+    assert data["completed_tasks_count"] == 1
+    assert len(data["tasks"]) == 3
+    assert data["user"]["xp"] == 50
+    assert data["user"]["hp"] == 90
+
+
 def test_user_ownership_enforced(client, auth_user, other_user):
     alice_id, alice_headers = auth_user
     bob_id, bob_headers = other_user

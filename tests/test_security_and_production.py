@@ -45,6 +45,7 @@ def test_production_hardened_headers_and_cors(monkeypatch, tmp_path: Path):
     r = c.get("/health", headers={"Origin": "https://evil.example.com"})
     assert r.status_code == 200
     assert "Content-Security-Policy" in r.headers
+    assert "script-src 'self';" in r.headers["Content-Security-Policy"]
     assert "Strict-Transport-Security" in r.headers
     assert "X-Content-Type-Options" in r.headers
     assert r.headers["X-Frame-Options"] == "DENY"

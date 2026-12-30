@@ -138,13 +138,36 @@ def test_full_user_journey_e2e(live_server: str, browser_context):
     has_token = page.evaluate("() => Boolean(localStorage.getItem('focusgrow_token'))")
     assert has_token is True
 
-    # 6-7. Task creation (AI fallback) & displayed in UI
+    # Sample card isolation: clicking a sample task must NOT affect XP or Tasks done
+    assert page.locator("#home-tasks .task-card[data-sample='true']").count() >= 1
+    page.locator("#home-tasks .task-card[data-sample='true'] .task-check").first.click()
+    page.wait_for_timeout(150)
+    assert page.text_content("#home-tasks-done") == "0"
+    assert page.text_content("#home-xp") == "0"
+
+    # 6-7. Task creation (AI fallback) & displayed in UI (sample cards removed once real tasks save)
     page.click("nav button[aria-label='Tasks']")
     page.wait_for_selector("#page-tasks.active")
     page.fill("#new-task-input", "Study calculus today and go for a walk")
     page.click("#add-task-btn")
     page.wait_for_selector("#ai-tasks-result.show", timeout=5000)
     assert page.locator(".task-card[data-task-id]").count() >= 2
+    assert page.locator(".task-card[data-sample='true']").count() == 0
+
+    # UI Preview: Pomodoro Notification fallback
+    page.fill("#notif-task-input", "Study calculus")
+    page.click("#notif-preview-btn")
+    page.wait_for_selector("#notif-preview-result.show", timeout=5000)
+    notif_text = (page.text_content("#notif-preview-result") or "").lower()
+    assert "offline fallback" in notif_text
+    assert "halfway" in notif_text
+
+    # UI Preview: Physical Nudge
+    page.select_option("#nudge-type-select", "fitness")
+    page.click("#nudge-preview-btn")
+    page.wait_for_selector("#nudge-preview-result.show", timeout=5000)
+    nudge_text = (page.text_content("#nudge-preview-result") or "").lower()
+    assert "stage:" in nudge_text
 
     # 8-10. Complete first DB-backed task (Static tab) -> XP updates -> cannot complete twice
     page.click(".tab-btn.static")
@@ -264,11 +287,15 @@ def test_full_user_journey_e2e(live_server: str, browser_context):
     ):
         assert page.locator(selector).get_attribute("aria-label"), f"Missing aria-label on {selector}"
 
-    # Verify reload restores persisted user & stats (XP=50, HP=90)
+    # Verify reload restores persisted user, XP=50, HP=90, Tasks done=1, and NO sample cards
     page.reload(wait_until="networkidle")
     page.wait_for_selector("#page-home.active", timeout=5000)
     assert page.text_content("#home-xp") == "50"
     assert page.text_content("#home-hp") == "90"
+    assert page.text_content("#home-tasks-done") == "1"
+    assert page.locator(".task-card[data-sample='true']").count() == 0
+    assert page.locator("#static-tasks .task-card[data-task-id] .task-check.checked").count() == 1
+    assert page.locator("#physical-tasks .task-card[data-task-id].skipped .task-skip-btn").is_disabled() is True
 
     assert page_errors == [], f"Uncaught page errors: {page_errors}"
     assert console_errors == [], f"Console errors: {console_errors}"

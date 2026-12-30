@@ -33,7 +33,7 @@ _CSP_POLICY = (
     "default-src 'self'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com; "
-    "script-src 'self' 'unsafe-inline'; "
+    "script-src 'self'; "
     "img-src 'self' data:; "
     "connect-src 'self'; "
     "object-src 'none'; "
@@ -80,7 +80,8 @@ def _create_rate_limiter():
 def create_app(config_name: str | None = None) -> Flask:
     """Create and configure the FocusGrow Flask application."""
     cfg = get_config(config_name)
-    app = Flask(__name__)
+    static_dir = Path(cfg.FRONTEND_DIR) / "static"
+    app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
     app.config.from_object(cfg)
 
     _configure_logging(bool(app.config.get("DEBUG")))

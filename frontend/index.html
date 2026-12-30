@@ -5,874 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>FocusGrow 🌱</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #06080f;
-    --surface: rgba(255,255,255,0.04);
-    --surface2: rgba(255,255,255,0.08);
-    --border: rgba(255,255,255,0.1);
-    --green: #4ade80;
-    --green2: #22c55e;
-    --teal: #2dd4bf;
-    --purple: #a78bfa;
-    --gold: #fbbf24;
-    --red: #f87171;
-    --blue: #60a5fa;
-    --orange: #fb923c;
-    --pink: #f472b6;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --physical: #fb923c;
-    --static: #60a5fa;
-    --glow-green: 0 0 30px rgba(74,222,128,0.3);
-    --glow-purple: 0 0 30px rgba(167,139,250,0.3);
-  }
-
-  * { margin:0; padding:0; box-sizing:border-box; }
-
-  body {
-    font-family: 'DM Sans', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  #star-canvas {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-  }
-
-  nav {
-    position: fixed;
-    bottom: 1.5rem;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(10,12,22,0.85);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--border);
-    border-radius: 100px;
-    display: flex;
-    gap: 0;
-    z-index: 1000;
-    padding: 6px;
-    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
-  }
-
-  nav button {
-    background: none;
-    border: none;
-    color: var(--muted);
-    font-family: 'Syne', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    padding: 10px 20px;
-    border-radius: 100px;
-    cursor: pointer;
-    transition: all 0.3s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-
-  nav button .nav-icon { font-size: 1.1rem; }
-  nav button.active { background: var(--green); color: #000; }
-
-  .task-skip-btn {
-    background: rgba(248,113,113,0.12);
-    border: 1px solid rgba(248,113,113,0.35);
-    color: var(--red);
-    font-family: 'Syne', sans-serif;
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 999px;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .task-skip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .task-card.skipped { opacity: 0.55; }
-  .chat-reset-btn {
-    margin-left: auto;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-family: 'Syne', sans-serif;
-    font-size: 0.68rem;
-    font-weight: 700;
-    padding: 6px 12px;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .chat-reset-btn:hover { color: var(--text); border-color: var(--green); }
-
-  button:focus-visible,
-  input:focus-visible,
-  textarea:focus-visible,
-  select:focus-visible,
-  .task-check:focus-visible,
-  .learning-tab:focus-visible {
-    outline: 2px solid var(--green);
-    outline-offset: 2px;
-  }
-
-  @media (max-width: 480px) {
-    .page {
-      padding: 1.25rem 0.9rem 6.5rem;
-    }
-    nav {
-      bottom: 0.75rem;
-      width: calc(100vw - 1.25rem);
-      max-width: 420px;
-      padding: 4px;
-      justify-content: space-between;
-    }
-    nav button {
-      flex: 1;
-      padding: 8px 6px;
-      font-size: 0.62rem;
-      letter-spacing: 0.02em;
-      min-width: 0;
-    }
-    nav button .nav-icon { font-size: 1rem; }
-    .onboard-logo { font-size: 1.8rem; }
-    .greeting { font-size: 1.35rem; }
-    .streak-grid { gap: 4px; }
-    .challenge-stats { gap: 8px; }
-    .chat-input-row { gap: 6px; }
-  }
-
-  @media (max-width: 340px) {
-    nav button {
-      padding: 7px 3px;
-      font-size: 0.56rem;
-    }
-    .page {
-      padding: 1rem 0.65rem 6rem;
-    }
-  }
-
-  .page {
-    display: none;
-    min-height: 100vh;
-    position: relative;
-    z-index: 1;
-    padding: 2rem 1.5rem 7rem;
-    max-width: 480px;
-    margin: 0 auto;
-  }
-  .page.active { display: block; }
-
-  #page-onboarding.active {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 100vh;
-    padding-top: 3rem;
-  }
-
-  .onboard-logo {
-    font-family: 'Cinzel Decorative', serif;
-    font-size: 2.2rem;
-    color: var(--green);
-    text-shadow: var(--glow-green);
-    text-align: center;
-    margin-bottom: 0.3rem;
-  }
-  .onboard-tagline {
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.85rem;
-    letter-spacing: 0.15em;
-    margin-bottom: 2.5rem;
-    font-style: italic;
-  }
-
-  .step-indicator { display: flex; justify-content: center; gap: 8px; margin-bottom: 2rem; }
-  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all 0.3s; }
-  .step-dot.active { background: var(--green); box-shadow: 0 0 10px var(--green); width: 24px; border-radius: 4px; }
-  .step-dot.done { background: var(--green2); }
-
-  .onboard-card {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 2rem;
-    margin-bottom: 1.5rem;
-    backdrop-filter: blur(10px);
-  }
-
-  .onboard-step { display: none; }
-  .onboard-step.active { display: block; }
-
-  .step-title { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 800; margin-bottom: 0.4rem; }
-  .step-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
-
-  .form-group { margin-bottom: 1.2rem; }
-  .form-label {
-    font-family: 'Syne', sans-serif;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    text-transform: uppercase;
-    margin-bottom: 0.5rem;
-    display: block;
-  }
-
-  .form-input, .form-select {
-    width: 100%;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    color: var(--text);
-    font-family: 'DM Sans', sans-serif;
-    font-size: 0.95rem;
-    padding: 12px 16px;
-    outline: none;
-    transition: border-color 0.3s, box-shadow 0.3s;
-    appearance: none;
-  }
-  .form-input:focus, .form-select:focus {
-    border-color: var(--green);
-    box-shadow: 0 0 0 3px rgba(74,222,128,0.1);
-  }
-  .form-select option { background: #0d1117; }
-
-  .select-wrapper { position: relative; }
-  .select-wrapper::after {
-    content: '▾';
-    position: absolute;
-    right: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--muted);
-    pointer-events: none;
-  }
-
-  .multi-select { display: flex; flex-wrap: wrap; gap: 8px; }
-  .multi-chip {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 100px;
-    padding: 6px 14px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: all 0.2s;
-    color: var(--muted);
-  }
-  .multi-chip.selected { background: rgba(74,222,128,0.15); border-color: var(--green); color: var(--green); }
-
-  .btn-primary {
-    width: 100%;
-    background: linear-gradient(135deg, var(--green), var(--teal));
-    border: none;
-    border-radius: 14px;
-    color: #000;
-    font-family: 'Syne', sans-serif;
-    font-size: 1rem;
-    font-weight: 800;
-    padding: 14px;
-    cursor: pointer;
-    letter-spacing: 0.05em;
-    transition: all 0.3s;
-    margin-top: 1rem;
-  }
-  .btn-primary:hover { transform: translateY(-2px); box-shadow: var(--glow-green); }
-
-  .sapling-center {
-    display: flex;
-    justify-content: center;
-    margin: 1.5rem 0;
-    font-size: 4rem;
-    filter: drop-shadow(0 0 20px rgba(74,222,128,0.5));
-    animation: float 3s ease-in-out infinite;
-  }
-
-  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-
-  .page-header { margin-bottom: 1.5rem; }
-  .greeting { font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800; }
-  .greeting span { color: var(--green); }
-  .sub-greeting { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
-
-  .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-
-  .stat-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 1rem 1.2rem;
-    position: relative;
-    overflow: hidden;
-  }
-  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; border-radius: 2px; }
-  .stat-card.hp::before { background: linear-gradient(90deg, var(--red), transparent); }
-  .stat-card.xp::before { background: linear-gradient(90deg, var(--gold), transparent); }
-
-  .stat-label { font-family: 'Syne', sans-serif; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
-  .stat-value { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; margin: 4px 0; }
-  .stat-card.hp .stat-value { color: var(--red); }
-  .stat-card.xp .stat-value { color: var(--gold); }
-
-  .stat-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 6px; }
-  .stat-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
-  .hp-bar { background: linear-gradient(90deg, var(--red), #fca5a5); }
-  .xp-bar { background: linear-gradient(90deg, var(--gold), #fde68a); }
-
-  .section-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: var(--muted);
-    text-transform: uppercase;
-    margin-bottom: 0.8rem;
-    margin-top: 1.5rem;
-  }
-
-  .level-badge {
-    position: absolute;
-    top: 10px; right: 12px;
-    background: linear-gradient(135deg, var(--gold), var(--orange));
-    color: #000;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.65rem;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 100px;
-  }
-
-  .task-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 1rem 1.2rem;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    transition: border-color 0.2s;
-  }
-  .task-card:hover { border-color: rgba(255,255,255,0.2); }
-
-  .task-check {
-    width: 20px; height: 20px;
-    border: 2px solid var(--border);
-    border-radius: 6px;
-    flex-shrink: 0;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .task-check.checked { background: var(--green); border-color: var(--green); }
-  .task-check.checked::after { content: '✓'; color: #000; font-size: 0.75rem; font-weight: 900; }
-
-  .task-info { flex: 1; }
-  .task-name { font-size: 0.9rem; font-weight: 500; }
-  .task-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-  .task-badge { font-size: 0.65rem; padding: 3px 8px; border-radius: 100px; font-family: 'Syne', sans-serif; font-weight: 700; }
-  .badge-static { background: rgba(96,165,250,0.15); color: var(--static); border: 1px solid rgba(96,165,250,0.3); }
-  .badge-physical { background: rgba(251,146,60,0.15); color: var(--physical); border: 1px solid rgba(251,146,60,0.3); }
-
-  .sapling-card {
-    background: linear-gradient(135deg, rgba(74,222,128,0.08), rgba(45,212,191,0.05));
-    border: 1px solid rgba(74,222,128,0.2);
-    border-radius: 20px;
-    padding: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-top: 1rem;
-    position: relative;
-    overflow: hidden;
-  }
-  .sapling-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 80% 50%, rgba(74,222,128,0.1), transparent 60%);
-  }
-  .sapling-emoji { font-size: 3.5rem; filter: drop-shadow(0 0 15px rgba(74,222,128,0.6)); }
-  .sapling-info { flex: 1; }
-  .sapling-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; }
-  .sapling-sub { color: var(--muted); font-size: 0.8rem; margin-top: 3px; }
-  .sapling-stage { display: flex; gap: 4px; margin-top: 8px; }
-  .stage-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
-  .stage-dot.lit { background: var(--green); box-shadow: 0 0 6px var(--green); }
-
-  .matrix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
-  .matrix-cell { border-radius: 14px; padding: 12px; min-height: 120px; border: 1px solid; }
-  .matrix-cell.do-first { background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.25); }
-  .matrix-cell.schedule { background: rgba(96,165,250,0.08); border-color: rgba(96,165,250,0.25); }
-  .matrix-cell.delegate { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.25); }
-  .matrix-cell.eliminate { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.25); }
-
-  .matrix-label { font-family: 'Syne', sans-serif; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
-  .do-first .matrix-label { color: var(--green); }
-  .schedule .matrix-label { color: var(--blue); }
-  .delegate .matrix-label { color: var(--gold); }
-  .eliminate .matrix-label { color: var(--red); }
-
-  .matrix-mini-task { font-size: 0.72rem; color: var(--muted); padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 6px; }
-  .matrix-mini-task:last-child { border-bottom: none; }
-
-  .tabs { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 1rem; gap: 4px; }
-  .tab-btn { flex: 1; background: none; border: none; border-radius: 10px; padding: 10px; font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.3s; color: var(--muted); letter-spacing: 0.05em; }
-  .tab-btn.active.static { background: rgba(96,165,250,0.2); color: var(--static); }
-  .tab-btn.active.physical { background: rgba(251,146,60,0.2); color: var(--physical); }
-
-  .task-list { margin-bottom: 1rem; }
-  .static-task { cursor: pointer; border-left: 3px solid var(--static); }
-  .static-task:hover { border-color: var(--blue); background: rgba(96,165,250,0.05); }
-  .physical-task { border-left: 3px solid var(--physical); }
-
-  /* ── TIMER OVERLAY ── */
-  .timer-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 500;
-    background: rgba(6,8,15,0.95);
-    backdrop-filter: blur(20px);
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 2rem;
-    overflow-y: auto;
-    padding-top: 3rem;
-    padding-bottom: 2rem;
-  }
-  .timer-overlay.open { display: flex; }
-
-  .timer-task-name { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; text-align: center; color: var(--muted); }
-
-  .timer-circle {
-    width: 220px; height: 220px;
-    border-radius: 50%;
-    border: 3px solid rgba(96,165,250,0.3);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    margin: 2rem 0;
-  }
-  .timer-circle svg { position: absolute; inset: -3px; transform: rotate(-90deg); }
-  .timer-display { font-family: 'Syne', sans-serif; font-size: 3rem; font-weight: 800; color: var(--static); }
-  .timer-label { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.1em; }
-
-  .timer-controls { display: flex; gap: 12px; margin-bottom: 2rem; }
-  .timer-btn {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 24px;
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-size: 0.9rem;
-  }
-  .timer-btn.start { background: rgba(96,165,250,0.2); border-color: var(--static); color: var(--static); }
-  .timer-btn.emergency { background: rgba(248,113,113,0.1); border-color: var(--red); color: var(--red); font-size: 0.75rem; }
-
-  /* ── DISTRACTION OVERLAY (NEW) ── */
-  .distraction-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 600;
-    background: rgba(6,8,15,0.97);
-    backdrop-filter: blur(30px);
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    text-align: center;
-  }
-  .distraction-overlay.open { display: flex; animation: distractionIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
-
-  @keyframes distractionIn {
-    from { opacity: 0; transform: scale(0.92); }
-    to { opacity: 1; transform: scale(1); }
-  }
-
-  .distraction-icon {
-    font-size: 4rem;
-    margin-bottom: 1rem;
-    animation: shake 0.5s ease;
-  }
-  @keyframes shake {
-    0%,100% { transform: rotate(0deg); }
-    20% { transform: rotate(-8deg); }
-    40% { transform: rotate(8deg); }
-    60% { transform: rotate(-5deg); }
-    80% { transform: rotate(5deg); }
-  }
-
-  .distraction-title {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.4rem;
-    font-weight: 800;
-    margin-bottom: 0.5rem;
-    color: var(--orange);
-  }
-  .distraction-sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 2rem; line-height: 1.5; }
-
-  .distraction-buttons { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; }
-
-  .btn-distracted {
-    background: rgba(248,113,113,0.15);
-    border: 1px solid rgba(248,113,113,0.4);
-    border-radius: 14px;
-    color: var(--red);
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 0.9rem;
-    padding: 14px;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .btn-distracted:hover { background: rgba(248,113,113,0.25); transform: translateY(-1px); }
-
-  .btn-back-focused {
-    background: rgba(74,222,128,0.15);
-    border: 1px solid rgba(74,222,128,0.4);
-    border-radius: 14px;
-    color: var(--green);
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 0.9rem;
-    padding: 14px;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .btn-back-focused:hover { background: rgba(74,222,128,0.25); transform: translateY(-1px); }
-
-  .distraction-streak {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 1.5rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 16px;
-    font-size: 0.82rem;
-    color: var(--muted);
-  }
-  .distraction-streak-count { font-family: 'Syne', sans-serif; font-weight: 800; color: var(--orange); font-size: 1.1rem; }
-
-  /* Break task inside distraction overlay */
-  .break-task-card {
-    display: none;
-    background: rgba(167,139,250,0.08);
-    border: 1px solid rgba(167,139,250,0.3);
-    border-radius: 18px;
-    padding: 1.5rem;
-    max-width: 340px;
-    width: 100%;
-    text-align: left;
-    margin-bottom: 1rem;
-  }
-  .break-task-card.show { display: block; animation: fadeIn 0.4s ease; }
-  .break-task-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
-  .break-task-title { font-family: 'Syne', sans-serif; font-weight: 800; color: var(--purple); font-size: 0.95rem; }
-  .break-task-tier { font-size: 0.65rem; padding: 3px 8px; border-radius: 100px; font-family: 'Syne', sans-serif; font-weight: 700; }
-  .tier-hard { background: rgba(248,113,113,0.2); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
-  .tier-medium { background: rgba(251,191,36,0.2); color: var(--gold); border: 1px solid rgba(251,191,36,0.3); }
-  .tier-easy { background: rgba(74,222,128,0.2); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
-
-  .break-task-instruction { font-size: 0.88rem; color: var(--text); line-height: 1.5; margin-bottom: 1rem; }
-  .break-task-hint { font-size: 0.75rem; color: var(--muted); font-style: italic; margin-bottom: 1rem; }
-
-  .break-task-timer-bar { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 1rem; overflow: hidden; }
-  .break-task-timer-fill { height: 100%; background: linear-gradient(90deg, var(--purple), var(--pink)); border-radius: 2px; transition: width 1s linear; }
-
-  .break-answer-row { display: flex; gap: 8px; }
-  .break-answer-input {
-    flex: 1;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    color: var(--text);
-    font-family: 'DM Sans', sans-serif;
-    font-size: 0.88rem;
-    outline: none;
-  }
-  .break-answer-input:focus { border-color: var(--purple); }
-  .break-submit-btn {
-    background: rgba(167,139,250,0.2);
-    border: 1px solid rgba(167,139,250,0.4);
-    border-radius: 10px;
-    padding: 10px 16px;
-    color: var(--purple);
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 0.82rem;
-    cursor: pointer;
-  }
-
-  .break-result { margin-top: 10px; font-size: 0.82rem; text-align: center; font-family: 'Syne', sans-serif; font-weight: 700; }
-  .break-result.pass { color: var(--green); }
-  .break-result.fail { color: var(--red); }
-
-  /* AI loading state */
-  .ai-loading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--purple);
-    font-size: 0.82rem;
-    font-style: italic;
-    margin: 0.5rem 0;
-  }
-  .ai-loading-dots span {
-    display: inline-block;
-    width: 5px; height: 5px;
-    border-radius: 50%;
-    background: var(--purple);
-    animation: dotBounce 1.2s infinite;
-  }
-  .ai-loading-dots span:nth-child(2) { animation-delay: 0.2s; }
-  .ai-loading-dots span:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes dotBounce { 0%,80%,100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
-
-  .ai-penalty { display: none; background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.3); border-radius: 16px; padding: 1.2rem; text-align: left; margin-top: 1rem; width: 100%; }
-  .ai-penalty.show { display: block; }
-  .ai-penalty-title { color: var(--red); font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 0.5rem; }
-  .ai-penalty-task { font-size: 0.9rem; color: var(--muted);word-wrap: break-word;white-space: normal;line-height: 1.6; }
-
-  .add-task-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.2rem; margin-top: 1.5rem; }
-  .add-task-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem; margin-bottom: 1rem; }
-
-  .add-task-input-row { display: flex; gap: 8px; }
-  .add-task-input {
-    flex: 1;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 14px;
-    color: var(--text);
-    font-family: 'DM Sans', sans-serif;
-    font-size: 0.9rem;
-    outline: none;
-  }
-  .add-task-input:focus { border-color: var(--green); }
-  .voice-btn {
-    background: rgba(167,139,250,0.15);
-    border: 1px solid rgba(167,139,250,0.3);
-    border-radius: 12px;
-    padding: 10px 14px;
-    color: var(--purple);
-    cursor: pointer;
-    font-size: 1.1rem;
-    transition: all 0.2s;
-  }
-  .voice-btn:hover { background: rgba(167,139,250,0.25); }
-  .voice-btn.recording { background: rgba(167,139,250,0.4); animation: pulse 1s infinite; }
-
-  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(167,139,250,0.4); } 50% { box-shadow: 0 0 0 8px rgba(167,139,250,0); } }
-
-  .submit-task-btn {
-    width: 100%;
-    margin-top: 10px;
-    background: rgba(74,222,128,0.15);
-    border: 1px solid rgba(74,222,128,0.3);
-    border-radius: 12px;
-    color: var(--green);
-    padding: 10px;
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-  .submit-task-btn:hover { background: rgba(74,222,128,0.25); }
-  .submit-task-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  /* AI result cards */
-  .ai-tasks-result {
-    margin-top: 1rem;
-    display: none;
-  }
-  .ai-tasks-result.show { display: block; animation: fadeIn 0.4s ease; }
-  .ai-task-item {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 14px;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .ai-task-quadrant-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    margin-top: 5px;
-  }
-  .ai-task-text { flex: 1; font-size: 0.85rem; }
-  .ai-task-name { font-weight: 600; margin-bottom: 3px; }
-  .ai-task-meta { font-size: 0.72rem; color: var(--muted); }
-
-  .challenge-input-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; margin-bottom: 1.5rem; }
-  .challenge-input-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; margin-bottom: 0.4rem; }
-  .challenge-input-sub { color: var(--muted); font-size: 0.82rem; margin-bottom: 1rem; }
-
-  .tree-stage-container { display: flex; flex-direction: column; align-items: center; padding: 2rem 0; position: relative; }
-  .tree-display { font-size: 5rem; filter: drop-shadow(0 0 25px rgba(74,222,128,0.5)); animation: float 4s ease-in-out infinite; margin-bottom: 0.5rem; transition: all 0.5s; }
-  .tree-stage-label { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; color: var(--green); margin-bottom: 0.3rem; }
-  .tree-days { color: var(--muted); font-size: 0.8rem; }
-
-  .streak-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 1.5rem 0; width: 100%; }
-  .streak-day { aspect-ratio: 1; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-family: 'Syne', sans-serif; font-weight: 700; color: var(--muted); transition: all 0.3s; }
-  .streak-day.done { background: rgba(74,222,128,0.2); border-color: var(--green); color: var(--green); }
-  .streak-day.today { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(251,191,36,0.3); }
-
-  .challenge-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 1rem; }
-  .c-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; text-align: center; }
-  .c-stat-value { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800; color: var(--green); }
-  .c-stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
-
-  .chakra-container { display: flex; flex-direction: column; align-items: center; padding: 1rem 0; }
-  .chakra-placeholder {
-    width: 100%;
-    height: 200px;
-    background: linear-gradient(135deg, rgba(167,139,250,0.1), rgba(45,212,191,0.05));
-    border: 1px solid rgba(167,139,250,0.2);
-    border-radius: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 1rem;
-  }
-  .chakra-emoji { font-size: 3rem; }
-  .chakra-label { font-family: 'Syne', sans-serif; font-size: 0.8rem; color: var(--muted); }
-
-  .learning-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 1rem 0; justify-content: center; }
-  .learning-tab { background: var(--surface); border: 1px solid var(--border); border-radius: 100px; padding: 6px 14px; font-family: 'Syne', sans-serif; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: var(--muted); }
-  .learning-tab.active { background: rgba(167,139,250,0.2); border-color: var(--purple); color: var(--purple); }
-
-  .learning-input-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.5rem; margin-bottom: 1rem; }
-  .learning-area {
-    width: 100%;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 14px;
-    color: var(--text);
-    font-family: 'DM Sans', sans-serif;
-    font-size: 0.9rem;
-    outline: none;
-    resize: none;
-    min-height: 80px;
-    margin-bottom: 10px;
-  }
-  .learning-area:focus { border-color: var(--purple); }
-
-  .learning-results { margin-top: 1rem; }
-  .learning-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
-  .learning-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-  .chat-container { display: flex; flex-direction: column; height: calc(100vh - 8rem); position: relative; }
-  .chat-header { display: flex; align-items: center; gap: 12px; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 1rem; }
-  .chat-avatar { width: 40px; height: 40px; background: linear-gradient(135deg, var(--green), var(--teal)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
-  .chat-name { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.95rem; }
-  .chat-status { font-size: 0.75rem; color: var(--green); }
-
-  .chat-messages { flex: 1; overflow-y: auto; padding: 0.5rem 0; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none; }
-  .chat-messages::-webkit-scrollbar { display: none; }
-
-  .msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 0.88rem; line-height: 1.5; animation: msgIn 0.3s ease; }
-  @keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  .msg.bot { background: var(--surface2); border: 1px solid var(--border); border-bottom-left-radius: 4px; align-self: flex-start; }
-  .msg.user { background: rgba(74,222,128,0.15); border: 1px solid rgba(74,222,128,0.25); border-bottom-right-radius: 4px; align-self: flex-end; }
-  .msg.typing { color: var(--muted); font-style: italic; }
-
-  .chat-input-row { display: flex; gap: 8px; margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-  .chat-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
-  .chat-input:focus { border-color: var(--green); }
-  .send-btn { background: linear-gradient(135deg, var(--green), var(--teal)); border: none; border-radius: 14px; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.1rem; transition: all 0.2s; }
-  .send-btn:hover { transform: scale(1.05); box-shadow: var(--glow-green); }
-
-  .fade-in { animation: fadeIn 0.5s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-
-  .toast {
-    position: fixed;
-    top: 2rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(-100px);
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px 20px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.82rem;
-    font-weight: 600;
-    z-index: 2000;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    max-width: 300px;
-    text-align: center;
-  }
-  .toast.show { transform: translateX(-50%) translateY(0); }
-  .toast.orange { border-color: rgba(251,146,60,0.4); color: var(--physical); }
-  .toast.red { border-color: rgba(248,113,113,0.4); color: var(--red); }
-  .toast.green { border-color: rgba(74,222,128,0.4); color: var(--green); }
-
-  .empty-state { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 2rem; font-style: italic; }
-
-  /* Focus mode indicator (NEW) */
-  .focus-mode-badge {
-    display: none;
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 999;
-    background: rgba(96,165,250,0.15);
-    border: 1px solid rgba(96,165,250,0.3);
-    border-radius: 100px;
-    padding: 6px 12px;
-    font-family: 'Syne', sans-serif;
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--static);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .focus-mode-badge.active { display: flex; }
-  .focus-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--static); animation: pulse-dot 1.5s infinite; }
-  @keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-  /* Distraction log (NEW) */
-  .distraction-log {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 1.2rem;
-    margin-top: 1rem;
-  }
-  .distraction-log-title { font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 0.8rem; }
-  .distraction-log-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.8rem; }
-  .distraction-log-item:last-child { border-bottom: none; }
-  .d-log-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-  .d-log-dot.caught { background: var(--red); }
-  .d-log-dot.returned { background: var(--green); }
-</style>
+<link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
 
@@ -910,15 +43,15 @@
       <div class="break-task-timer-fill" id="break-task-timer-fill" style="width:100%"></div>
     </div>
     <div class="break-answer-row">
-      <input class="break-answer-input" id="break-answer-input" placeholder="Your answer..." onkeydown="if(event.key==='Enter')submitBreakAnswer()" />
-      <button class="break-submit-btn" onclick="submitBreakAnswer()">Submit</button>
+      <input class="break-answer-input" id="break-answer-input" aria-label="Break task answer" placeholder="Your answer..." />
+      <button class="break-submit-btn" id="break-submit-btn" type="button">Submit</button>
     </div>
     <div class="break-result" id="break-result"></div>
   </div>
 
   <div class="distraction-buttons" id="distraction-buttons">
-    <button class="btn-distracted" onclick="admitDistraction()">😔 Yes, I got distracted</button>
-    <button class="btn-back-focused" onclick="dismissDistraction()">✅ No, it was work-related</button>
+    <button class="btn-distracted" id="btn-distracted" type="button">😔 Yes, I got distracted</button>
+    <button class="btn-back-focused" id="btn-back-focused" type="button">✅ No, it was work-related</button>
   </div>
 
   <div id="distraction-ai-loading" class="ai-loading" style="display:none;">
@@ -941,14 +74,14 @@
     <div class="timer-label">FOCUS TIME</div>
   </div>
   <div class="timer-controls">
-    <button class="timer-btn start" id="timer-start-btn" onclick="toggleTimer()">▶ Start</button>
-    <button class="timer-btn" onclick="resetTimer()">↺ Reset</button>
+    <button class="timer-btn start" id="timer-start-btn" type="button">▶ Start</button>
+    <button class="timer-btn" id="timer-reset-btn" type="button">↺ Reset</button>
   </div>
-  <button class="timer-btn emergency" onclick="emergencyExit()">🚨 Emergency Exit (−10 HP)</button>
+  <button class="timer-btn emergency" id="timer-emergency-btn" type="button">🚨 Emergency Exit (−10 HP)</button>
   <!-- <div class="ai-penalty" id="ai-penalty">
     <div class="ai-penalty-title">⚡ Penalty Task</div>
     <div class="ai-penalty-task" id="penalty-task-text">Loading...</div>
-    <button class="btn-primary" style="margin-top:12px;font-size:0.82rem;padding:10px;" onclick="closeTimer()">Accept & Close</button>
+    <button class="btn-primary" id="timer-close-btn" type="button" style="margin-top:12px;font-size:0.82rem;padding:10px;">Accept & Close</button>
   </div> -->
   <div class="ai-penalty" id="ai-penalty">
     <div class="ai-penalty-title">⚡ Penalty Task</div>
@@ -963,7 +96,7 @@
     <button 
         class="btn-primary" 
         style="margin-top:10px;font-size:0.82rem;padding:10px;display:block;width:100%;position:relative;z-index:10;"
-        onclick="submitPenaltyAnswer()">
+        id="penalty-submit-btn" type="button">
         Submit Answer ✓
     </button>
     </div>
@@ -994,7 +127,7 @@
         <label class="form-label" for="ob-age">Your Age</label>
         <input class="form-input" id="ob-age" type="number" placeholder="e.g. 20" min="10" max="100" />
       </div>
-      <button class="btn-primary" onclick="nextStep(1)">Continue →</button>
+      <button class="btn-primary" data-next-step="1" type="button">Continue →</button>
     </div>
 
     <div class="onboard-step" id="step-2">
@@ -1034,7 +167,7 @@
           </select>
         </div>
       </div>
-      <button class="btn-primary" onclick="nextStep(2)">Continue →</button>
+      <button class="btn-primary" data-next-step="2" type="button">Continue →</button>
     </div>
 
     <div class="onboard-step" id="step-3">
@@ -1043,19 +176,19 @@
       <div class="form-group">
         <label class="form-label">Common Distractions</label>
         <div class="multi-select" id="distraction-chips">
-          <div class="multi-chip" onclick="toggleChip(this)">📱 Instagram</div>
-          <div class="multi-chip" onclick="toggleChip(this)">▶️ YouTube</div>
-          <div class="multi-chip" onclick="toggleChip(this)">💬 WhatsApp</div>
-          <div class="multi-chip" onclick="toggleChip(this)">🎮 Gaming</div>
-          <div class="multi-chip" onclick="toggleChip(this)">📺 Netflix</div>
-          <div class="multi-chip" onclick="toggleChip(this)">🐦 Twitter/X</div>
-          <div class="multi-chip" onclick="toggleChip(this)">🎵 Spotify</div>
-          <div class="multi-chip" onclick="toggleChip(this)">🛍️ Online Shopping</div>
-          <div class="multi-chip" onclick="toggleChip(this)">📰 News Apps</div>
-          <div class="multi-chip" onclick="toggleChip(this)">💭 Day-Dreaming</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📱 Instagram</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">▶️ YouTube</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">💬 WhatsApp</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🎮 Gaming</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📺 Netflix</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🐦 Twitter/X</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🎵 Spotify</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">🛍️ Online Shopping</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">📰 News Apps</div>
+          <div class="multi-chip" data-toggle-chip="1" role="button" tabindex="0">💭 Day-Dreaming</div>
         </div>
       </div>
-      <button class="btn-primary" onclick="nextStep(3)">Continue →</button>
+      <button class="btn-primary" data-next-step="3" type="button">Continue →</button>
     </div>
 
     <div class="onboard-step" id="step-4">
@@ -1069,7 +202,7 @@
         <div style="color:var(--green);font-size:0.85rem;">✅ Track your distraction patterns</div>
       </div>
       <div style="font-size:0.75rem;color:var(--muted);text-align:center;margin-bottom:1rem;">No app blocking — pure behavioral accountability.</div>
-      <button class="btn-primary" onclick="completeOnboarding()">🌱 Start Growing</button>
+      <button class="btn-primary" id="complete-onboarding-btn" type="button">🌱 Start Growing</button>
     </div>
   </div>
 </div>
@@ -1119,20 +252,20 @@
 
   <div class="section-title">Today's Focus ✦</div>
   <div id="home-tasks">
-    <div class="task-card fade-in">
-      <div class="task-check" onclick="toggleCheck(this)"></div>
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Study for AI Exam</div><div class="task-meta">9:00 AM · 2 hours</div></div>
-      <span class="task-badge badge-static">Static</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">Static</span>
     </div>
-    <div class="task-card fade-in">
-      <div class="task-check" onclick="toggleCheck(this)"></div>
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Morning Workout</div><div class="task-meta">7:00 AM · 45 min</div></div>
-      <span class="task-badge badge-physical">Physical</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
     </div>
-    <div class="task-card fade-in">
-      <div class="task-check" onclick="toggleCheck(this)"></div>
+    <div class="task-card fade-in sample-card" data-sample="true">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Math Assignment</div><div class="task-meta">11:00 AM · 1.5 hours</div></div>
-      <span class="task-badge badge-static">Static</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">Static</span>
     </div>
   </div>
 
@@ -1191,53 +324,94 @@
 
   <div class="section-title" style="margin-top:1.5rem;">Your Tasks</div>
   <div class="tabs">
-    <button class="tab-btn active static" onclick="switchTab('static')">💻 Static</button>
-    <button class="tab-btn physical" onclick="switchTab('physical')">🏃 Physical</button>
+    <button class="tab-btn active static" data-task-tab="static" type="button">💻 Static</button>
+    <button class="tab-btn physical" data-task-tab="physical" type="button">🏃 Physical</button>
   </div>
 
   <div class="task-list" id="static-tasks">
-    <div class="task-card static-task" onclick="openTimer(this)" data-name="Study for AI Exam" data-duration="25">
-      <div class="task-check" onclick="event.stopPropagation();toggleCheck(this)"></div>
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Study for AI Exam" data-duration="25">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Study for AI Exam</div><div class="task-meta">9:00 AM · 2 hours · Pomodoro</div></div>
-      <span class="task-badge badge-static">25 min</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">25 min</span>
     </div>
-    <div class="task-card static-task" onclick="openTimer(this)" data-name="Math Assignment" data-duration="25">
-      <div class="task-check" onclick="event.stopPropagation();toggleCheck(this)"></div>
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Math Assignment" data-duration="25">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Math Assignment</div><div class="task-meta">11:00 AM · 1.5 hours</div></div>
-      <span class="task-badge badge-static">25 min</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">25 min</span>
     </div>
-    <div class="task-card static-task" onclick="openTimer(this)" data-name="Read 20 Pages" data-duration="20">
-      <div class="task-check" onclick="event.stopPropagation();toggleCheck(this)"></div>
+    <div class="task-card static-task sample-card" data-sample="true" data-name="Read 20 Pages" data-duration="20">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Read 20 Pages</div><div class="task-meta">1:00 PM · 45 min</div></div>
-      <span class="task-badge badge-static">20 min</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-static">20 min</span>
     </div>
   </div>
 
   <div class="task-list" id="physical-tasks" style="display:none;">
-    <div class="task-card physical-task" data-name="Morning Workout" data-duration="45">
-      <div class="task-check" onclick="toggleCheck(this)"></div>
+    <div class="task-card physical-task sample-card" data-sample="true" data-name="Morning Workout" data-duration="45">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Morning Workout</div><div class="task-meta">7:00 AM · 45 min</div></div>
-      <span class="task-badge badge-physical">Physical</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
     </div>
-    <div class="task-card physical-task" data-name="Evening Walk" data-duration="30">
-      <div class="task-check" onclick="toggleCheck(this)"></div>
+    <div class="task-card physical-task sample-card" data-sample="true" data-name="Evening Walk" data-duration="30">
+      <div class="task-check" role="button" tabindex="0" aria-label="Example task (not saved)"></div>
       <div class="task-info"><div class="task-name">Evening Walk</div><div class="task-meta">6:00 PM · 30 min</div></div>
-      <span class="task-badge badge-physical">Physical</span>
+      <span class="sample-badge">Example</span><span class="task-badge badge-physical">Physical</span>
     </div>
   </div>
 
   <div class="add-task-bar">
     <div class="add-task-title">+ Add Task (AI will prioritize it)</div>
     <div class="add-task-input-row">
-      <input class="add-task-input" id="new-task-input" aria-label="Task brain dump" placeholder="Brain dump your tasks..." onkeydown="if(event.key==='Enter')addTask()" />
-      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()" title="Voice input" aria-label="Toggle voice input for tasks">🎙️</button>
+      <input class="add-task-input" id="new-task-input" aria-label="Task brain dump" placeholder="Brain dump your tasks..." />
+      <button class="voice-btn" id="voice-btn" type="button" title="Voice input" aria-label="Toggle voice input for tasks">🎙️</button>
     </div>
-    <button class="submit-task-btn" id="add-task-btn" onclick="addTask()">✨ Let AI Prioritize & Add</button>
+    <button class="submit-task-btn" id="add-task-btn" type="button">✨ Let AI Prioritize & Add</button>
     <div id="task-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
       <div class="ai-loading-dots"><span></span><span></span><span></span></div>
       AI is prioritizing your tasks...
     </div>
     <div class="ai-tasks-result" id="ai-tasks-result"></div>
+  </div>
+
+  <div class="preview-card" id="coaching-previews">
+    <div class="section-title" style="margin:0 0 0.5rem;">Focus Coaching Previews ✨</div>
+
+    <div class="preview-section">
+      <div class="add-task-title" style="margin-bottom:6px;">Pomodoro Notification Preview</div>
+      <div class="preview-row">
+        <input class="add-task-input" id="notif-task-input" aria-label="Task name for notification preview" placeholder="e.g. Study calculus" style="flex:1;min-width:140px;" />
+        <button class="submit-task-btn" id="notif-preview-btn" type="button" style="width:auto;margin-top:0;padding:10px 14px;">Preview</button>
+      </div>
+      <div id="notif-preview-loading" class="ai-loading" style="display:none;margin-top:8px;">
+        <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+        Generating notifications…
+      </div>
+      <div id="notif-preview-result" class="preview-result" aria-live="polite"></div>
+    </div>
+
+    <div class="preview-section">
+      <div class="add-task-title" style="margin-bottom:6px;">Physical Nudge Preview</div>
+      <div class="preview-row">
+        <select class="form-select" id="nudge-type-select" aria-label="Physical task type" style="flex:1;min-width:140px;padding:9px 12px;">
+          <option value="fitness">Fitness</option>
+          <option value="study">Study</option>
+          <option value="work">Work</option>
+          <option value="errands">Errands</option>
+          <option value="general">General</option>
+        </select>
+        <button class="submit-task-btn" id="nudge-preview-btn" type="button" style="width:auto;margin-top:0;padding:10px 14px;">Get Nudge</button>
+      </div>
+      <div class="nudge-progress-wrap">
+        <label for="nudge-progress-input">Progress:</label>
+        <input type="range" id="nudge-progress-input" min="0" max="100" value="50" aria-label="Task progress percentage" />
+        <span id="nudge-progress-label">50%</span>
+      </div>
+      <div id="nudge-preview-loading" class="ai-loading" style="display:none;margin-top:8px;">
+        <div class="ai-loading-dots"><span></span><span></span><span></span></div>
+        Fetching nudge…
+      </div>
+      <div id="nudge-preview-result" class="preview-result" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 
@@ -1253,9 +427,9 @@
     <div class="challenge-input-sub">Speak or type your 21-day challenge</div>
     <div class="add-task-input-row">
       <input class="add-task-input" id="habit-input" aria-label="21-day habit name" placeholder="e.g. Read 20 pages every day…" />
-      <button class="voice-btn" onclick="toggleVoiceHabit()" title="Voice input" aria-label="Voice input for habit">🎙️</button>
+      <button class="voice-btn" id="voice-habit-btn" type="button" title="Voice input" aria-label="Voice input for habit">🎙️</button>
     </div>
-    <button class="submit-task-btn" onclick="startChallenge()">🌱 Start 21-Day Challenge</button>
+    <button class="submit-task-btn" id="start-challenge-btn" type="button">🌱 Start 21-Day Challenge</button>
   </div>
 
   <div class="tree-stage-container fade-in">
@@ -1289,8 +463,8 @@
   <div class="learning-input-card">
     <textarea class="learning-area" id="learning-input" aria-label="Daily reflection" placeholder="What did you learn today? AI will categorize it for you..." rows="3"></textarea>
     <div style="display:flex;gap:8px;">
-      <button class="voice-btn" onclick="toggleVoiceLearning()" title="Voice input" aria-label="Voice input for reflection">🎙️</button>
-      <button class="submit-task-btn" id="learning-btn" style="flex:1;margin-top:0;" onclick="addLearning()">✨ AI Categorize</button>
+      <button class="voice-btn" id="voice-learning-btn" type="button" title="Voice input" aria-label="Voice input for reflection">🎙️</button>
+      <button class="submit-task-btn" id="learning-btn" style="flex:1;margin-top:0;" type="button">✨ AI Categorize</button>
     </div>
     <div id="learning-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
       <div class="ai-loading-dots"><span></span><span></span><span></span></div>
@@ -1299,12 +473,12 @@
   </div>
 
   <div class="learning-tabs">
-    <div class="learning-tab active" onclick="filterLearnings('all', this)">All</div>
-    <div class="learning-tab" onclick="filterLearnings('Mental', this)">🧠 Mental</div>
-    <div class="learning-tab" onclick="filterLearnings('Social', this)">👥 Social</div>
-    <div class="learning-tab" onclick="filterLearnings('Physical', this)">💪 Physical</div>
-    <div class="learning-tab" onclick="filterLearnings('Emotional', this)">💗 Emotional</div>
-    <div class="learning-tab" onclick="filterLearnings('Spiritual', this)">✨ Spiritual</div>
+    <div class="learning-tab active" data-learning-filter="all" role="button" tabindex="0">All</div>
+    <div class="learning-tab" data-learning-filter="Mental" role="button" tabindex="0">🧠 Mental</div>
+    <div class="learning-tab" data-learning-filter="Social" role="button" tabindex="0">👥 Social</div>
+    <div class="learning-tab" data-learning-filter="Physical" role="button" tabindex="0">💪 Physical</div>
+    <div class="learning-tab" data-learning-filter="Emotional" role="button" tabindex="0">💗 Emotional</div>
+    <div class="learning-tab" data-learning-filter="Spiritual" role="button" tabindex="0">✨ Spiritual</div>
   </div>
 
   <div class="learning-results" id="learning-results">
@@ -1335,1275 +509,27 @@
         <div class="chat-name">FocusGrow AI</div>
         <div class="chat-status">● Online · Ready to help</div>
       </div>
-      <button class="chat-reset-btn" id="chat-reset-btn" onclick="resetChat()" aria-label="Reset chat session">Reset</button>
+      <button class="chat-reset-btn" id="chat-reset-btn" type="button" aria-label="Reset chat session">Reset</button>
     </div>
     <div class="chat-messages" id="chat-messages">
       <div class="msg bot">Hey! 👋 I'm your FocusGrow AI. Ask me to prioritize your tasks, reflect on your day, or motivate you. What's on your mind?</div>
     </div>
     <div class="chat-input-row">
-      <input class="chat-input" id="chat-input" aria-label="Message FocusGrow AI" placeholder="Ask anything…" onkeydown="if(event.key==='Enter')sendChat()" />
-      <button class="send-btn" onclick="sendChat()" aria-label="Send message">➤</button>
+      <input class="chat-input" id="chat-input" aria-label="Message FocusGrow AI" placeholder="Ask anything…" />
+      <button class="send-btn" id="chat-send-btn" type="button" aria-label="Send message">➤</button>
     </div>
   </div>
 </div>
 
 <!-- NAV -->
 <nav aria-label="Primary navigation">
-  <button class="active" aria-label="Home" onclick="showPage('home', this)"><span class="nav-icon" aria-hidden="true">🏠</span>Home</button>
-  <button aria-label="Tasks" onclick="showPage('tasks', this)"><span class="nav-icon" aria-hidden="true">📋</span>Tasks</button>
-  <button aria-label="Challenge" onclick="showPage('challenge', this)"><span class="nav-icon" aria-hidden="true">🌳</span>Challenge</button>
-  <button aria-label="Reflect" onclick="showPage('reflection', this)"><span class="nav-icon" aria-hidden="true">🧘</span>Reflect</button>
-  <button aria-label="AI Assistant" onclick="showPage('chat', this)"><span class="nav-icon" aria-hidden="true">🤖</span>AI</button>
+  <button class="active" aria-label="Home" data-nav-page="home" type="button"><span class="nav-icon" aria-hidden="true">🏠</span>Home</button>
+  <button aria-label="Tasks" data-nav-page="tasks" type="button"><span class="nav-icon" aria-hidden="true">📋</span>Tasks</button>
+  <button aria-label="Challenge" data-nav-page="challenge" type="button"><span class="nav-icon" aria-hidden="true">🌳</span>Challenge</button>
+  <button aria-label="Reflect" data-nav-page="reflection" type="button"><span class="nav-icon" aria-hidden="true">🧘</span>Reflect</button>
+  <button aria-label="AI Assistant" data-nav-page="chat" type="button"><span class="nav-icon" aria-hidden="true">🤖</span>AI</button>
 </nav>
 
-<script>
-// ══════════════════════════ STARS ══════════════════════════
-const canvas = document.getElementById('star-canvas');
-const ctx = canvas.getContext('2d');
-let stars = [];
-function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
-function createStars() {
-  stars = [];
-  const count = Math.floor((canvas.width * canvas.height) / 3000);
-  for (let i = 0; i < count; i++) {
-    stars.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*1.5+0.3, alpha: Math.random(), speed: Math.random()*0.005+0.002, phase: Math.random()*Math.PI*2 });
-  }
-}
-let shooters = [];
-function createShooter() { shooters.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height*0.5, len: Math.random()*80+40, speed: Math.random()*6+4, alpha: 1, angle: Math.PI/4+(Math.random()-0.5)*0.3 }); }
-let t = 0;
-function animateStars() {
-  t += 0.01;
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  const grad = ctx.createRadialGradient(canvas.width/2,0,0,canvas.width/2,canvas.height,canvas.height);
-  grad.addColorStop(0,'rgba(10,15,30,0.8)'); grad.addColorStop(1,'rgba(4,6,12,0.95)');
-  ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width,canvas.height);
-  stars.forEach(s => {
-    s.alpha = 0.4+0.6*Math.abs(Math.sin(t*s.speed+s.phase));
-    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
-    ctx.fillStyle = `rgba(255,255,255,${s.alpha})`; ctx.fill();
-  });
-  shooters = shooters.filter(sh => sh.alpha > 0.01);
-  shooters.forEach(sh => {
-    ctx.save(); ctx.translate(sh.x,sh.y); ctx.rotate(sh.angle);
-    const g = ctx.createLinearGradient(0,0,sh.len,0);
-    g.addColorStop(0,`rgba(255,255,255,${sh.alpha})`); g.addColorStop(1,'transparent');
-    ctx.strokeStyle = g; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(sh.len,0); ctx.stroke(); ctx.restore();
-    sh.x += Math.cos(sh.angle)*sh.speed; sh.y += Math.sin(sh.angle)*sh.speed; sh.alpha -= 0.015;
-  });
-  requestAnimationFrame(animateStars);
-}
-setInterval(() => { if (Math.random() < 0.4) createShooter(); }, 3000);
-resizeCanvas(); createStars(); animateStars();
-window.addEventListener('resize', () => { resizeCanvas(); createStars(); });
-
-// ══════════════════════════ STATE ══════════════════════════
-function _generateSessionId() {
-  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-    return 'session_' + window.crypto.randomUUID();
-  }
-  const bytes = new Uint8Array(12);
-  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
-    window.crypto.getRandomValues(bytes);
-    return 'session_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  }
-  return 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-}
-
-let userData = { userId: null, name: '', age: 0, hp: 100, xp: 0 };
-let currentStep = 1;
-let taskTab = 'static';
-let currentPenaltyTask = null;  // add this line
-let timerInterval = null;
-let timerSeconds = 25 * 60;
-let timerRunning = false;
-let timerDuration = 25 * 60;
-let currentTaskName = '';
-let chatSessionId = _generateSessionId(); // cryptographically random per page load
-let timerStartedAt = null; // track when timer started for distraction detection
-let challengeDay = 5;
-let challengeHabit = 'Read 20 pages';
-let tasksDone = 0;
-
-// Distraction tracking state
-let focusModeActive = false;
-let distractionCount = 0;
-let distractionLog = [];
-let tabSwitchTime = null;
-let currentBreakTask = null;
-let breakTaskTimerInterval = null;
-let learnings = [
-  { text: 'Learned about neural networks and backpropagation', cat: 'Mental', color: '#6366f1', nudge: 'Keep feeding that curious mind!' },
-  { text: 'Had a great study session with friends', cat: 'Social', color: '#3b82f6', nudge: 'Connection fuels growth.' },
-  { text: 'Completed 45 min workout, felt energized', cat: 'Physical', color: '#22c55e', nudge: 'Your body thanks you.' },
-];
-
-// ══════════════════════════ NAVIGATION ══════════════════════════
-function showPage(pageId, btn) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-  document.getElementById('page-' + pageId).classList.add('active');
-  if (btn) btn.classList.add('active');
-}
-
-// ══════════════════════════ ONBOARDING ══════════════════════════
-function nextStep(step) {
-  if (step === 1) {
-    const name = document.getElementById('ob-name').value.trim();
-    const age = document.getElementById('ob-age').value;
-    if (!name || !age) { showToast('Please fill in your name and age ✨'); return; }
-    userData.name = name; userData.age = age;
-  }
-  if (step === 2) {
-    if (!document.getElementById('ob-profession').value || !document.getElementById('ob-interest').value) {
-      showToast('Please select your profession and interest 🎯'); return;
-    }
-  }
-  document.getElementById('step-' + step).classList.remove('active');
-  document.getElementById('dot-' + step).classList.remove('active');
-  document.getElementById('dot-' + step).classList.add('done');
-  currentStep = step + 1;
-  document.getElementById('step-' + currentStep).classList.add('active');
-  document.getElementById('dot-' + currentStep).classList.add('active');
-}
-
-function toggleChip(el) { el.classList.toggle('selected'); }
-
-/*function completeOnboarding() {
-  document.getElementById('user-name-display').textContent = userData.name;
-  document.getElementById('page-onboarding').classList.remove('active');
-  document.getElementById('page-home').classList.add('active');
-  document.querySelector('nav').style.display = 'flex';
-  showToast('Welcome, ' + userData.name + '! 🌱 Let\'s grow!', 'green');
-  updateGreeting();
-}*/
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function getAuthToken() {
-  try { return localStorage.getItem('focusgrow_token') || ''; } catch { return ''; }
-}
-
-function setAuthToken(token) {
-  try {
-    if (token) localStorage.setItem('focusgrow_token', token);
-    else localStorage.removeItem('focusgrow_token');
-  } catch {}
-}
-
-async function apiFetch(url, options = {}) {
-  const token = getAuthToken();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-  const response = await fetch(url, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401) setAuthToken('');
-    throw new Error(data.error || `Request failed (${response.status})`);
-  }
-  return data;
-}
-
-async function completeOnboarding() {
-  const name = document.getElementById('ob-name').value.trim();
-  const age = document.getElementById('ob-age').value;
-  const profession = document.getElementById('ob-profession').value;
-  const interest = document.getElementById('ob-interest').value;
-
-  if (!name || !age || !profession || !interest) {
-    showToast('Please fill all fields first! ✨');
-    return;
-  }
-
-  try {
-    const data = await apiFetch('/api/tasks/create-user', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: name,
-        age: parseInt(age, 10),
-        goals: interest
-      })
-    });
-    if (data.token) setAuthToken(data.token);
-    userData.userId = data.user_id;
-    userData.name = name;
-    userData.age = age;
-  } catch (e) {
-    userData.name = name;
-    userData.age = age;
-    showToast('Started in offline mode — data will not sync until reconnected.', 'orange');
-  }
-
-  // Proceed to home
-  document.getElementById('user-name-display').textContent = userData.name;
-  document.getElementById('page-onboarding').classList.remove('active');
-  document.getElementById('page-home').classList.add('active');
-  document.querySelector('nav').style.display = 'flex';
-  showToast('Welcome, ' + userData.name + '! 🌱 Let\'s grow!', 'green');
-  updateGreeting();
-}
-document.querySelector('nav').style.display = 'none';
-
-function updateGreeting() {
-  const h = new Date().getHours();
-  const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const greetingEl = document.querySelector('#page-home .greeting');
-  greetingEl.textContent = '';
-  greetingEl.appendChild(document.createTextNode(`${greeting}, `));
-  const span = document.createElement('span');
-  span.textContent = userData.name;
-  greetingEl.appendChild(span);
-  greetingEl.appendChild(document.createTextNode('! 🌿'));
-}
-
-// ══════════════════════════ TASK CHECK ══════════════════════════
-async function toggleCheck(el) {
-  const card = el.closest('.task-card');
-  const taskId = card ? card.getAttribute('data-task-id') : null;
-  const isChecking = !el.classList.contains('checked');
-  if (card && card.classList.contains('skipped')) {
-    showToast('Skipped tasks cannot be completed.', 'orange');
-    return;
-  }
-
-  if (taskId && getAuthToken()) {
-    if (!isChecking) {
-      showToast('Completed tasks cannot be unchecked to protect XP.', 'orange');
-      return;
-    }
-    try {
-      const res = await apiFetch(`/api/tasks/complete/${encodeURIComponent(taskId)}`, {
-        method: 'POST',
-        body: JSON.stringify({ actual_mins: parseInt(card.getAttribute('data-duration') || '0', 10) || 0 })
-      });
-      el.classList.add('checked');
-      const skipBtn = card.querySelector('.task-skip-btn');
-      if (skipBtn) skipBtn.disabled = true;
-      if (typeof res.xp === 'number') userData.xp = res.xp;
-      else userData.xp += (res.xp_awarded || 50);
-      tasksDone++;
-      updateStats();
-      document.getElementById('home-tasks-done').textContent = tasksDone;
-      showToast(`+${res.xp_awarded || 50} XP earned! 🌟`, 'green');
-    } catch (err) {
-      showToast(err.message || 'Could not update task.', 'red');
-    }
-    return;
-  }
-
-  el.classList.toggle('checked');
-  if (el.classList.contains('checked')) {
-    userData.xp += 50; tasksDone++;
-    updateStats();
-    document.getElementById('home-tasks-done').textContent = tasksDone;
-    showToast('+50 XP earned! 🌟', 'green');
-  } else {
-    userData.xp = Math.max(0, userData.xp - 50); tasksDone = Math.max(0, tasksDone - 1);
-    updateStats();
-    document.getElementById('home-tasks-done').textContent = tasksDone;
-  }
-}
-
-function updateStats() {
-  document.getElementById('home-hp').textContent = userData.hp;
-  document.getElementById('home-xp').textContent = userData.xp;
-  document.getElementById('c-hp').textContent = userData.hp;
-  document.getElementById('c-xp').textContent = userData.xp;
-  document.getElementById('hp-bar-fill').style.width = userData.hp + '%';
-  document.getElementById('xp-bar-fill').style.width = Math.min((userData.xp % 500) / 5, 100) + '%';
-  const level = Math.floor(userData.xp / 200) + 1;
-  document.getElementById('level-badge').textContent = 'Lv ' + level;
-}
-
-// ══════════════════════════ TASK TABS ══════════════════════════
-function switchTab(tab) {
-  taskTab = tab;
-  document.getElementById('static-tasks').style.display = tab === 'static' ? 'block' : 'none';
-  document.getElementById('physical-tasks').style.display = tab === 'physical' ? 'block' : 'none';
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelector('.tab-btn.' + tab).classList.add('active');
-}
-
-// ══════════════════════════ TIMER ══════════════════════════
-function openTimer(el) {
-  const name = el.getAttribute('data-name') || 'Task';
-  const mins = parseInt(el.getAttribute('data-duration')) || 25;
-  currentTaskName = name;
-  timerDuration = mins * 60;
-  timerSeconds = timerDuration;
-  timerRunning = false;
-  timerStartedAt = null;
-  document.getElementById('timer-task-name').textContent = name;
-  document.getElementById('timer-start-btn').textContent = '▶ Start';
-  document.getElementById('ai-penalty').classList.remove('show');
-  updateTimerDisplay();
-  document.getElementById('timer-overlay').classList.add('open');
-}
-
-function updateTimerDisplay() {
-  const m = Math.floor(timerSeconds / 60);
-  const s = timerSeconds % 60;
-  document.getElementById('timer-display').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
-  const pct = 1 - timerSeconds / timerDuration;
-  const circumference = 2 * Math.PI * 106;
-  document.getElementById('timer-progress').style.strokeDashoffset = circumference * (1 - pct);
-}
-
-function toggleTimer() {
-  if (timerRunning) {
-    clearInterval(timerInterval);
-    timerRunning = false;
-    document.getElementById('timer-start-btn').textContent = '▶ Resume';
-    // Pause focus mode when timer paused
-    setFocusMode(false);
-  } else {
-    timerRunning = true;
-    if (!timerStartedAt) timerStartedAt = Date.now();
-    document.getElementById('timer-start-btn').textContent = '⏸ Pause';
-    // ACTIVATE FOCUS MODE when timer starts
-    setFocusMode(true);
-    timerInterval = setInterval(() => {
-      if (timerSeconds > 0) {
-        timerSeconds--;
-        updateTimerDisplay();
-      } else {
-        clearInterval(timerInterval);
-        timerRunning = false;
-        setFocusMode(false);
-        showToast('🎉 Pomodoro complete! +100 XP', 'green');
-        userData.xp += 100;
-        updateStats();
-        document.getElementById('timer-overlay').classList.remove('open');
-      }
-    }, 1000);
-  }
-}
-
-function resetTimer() {
-  clearInterval(timerInterval);
-  timerRunning = false;
-  timerStartedAt = null;
-  timerSeconds = timerDuration;
-  document.getElementById('timer-start-btn').textContent = '▶ Start';
-  setFocusMode(false);
-  updateTimerDisplay();
-}
-
-/*function emergencyExit() {
-  clearInterval(timerInterval);
-  timerRunning = false;
-  setFocusMode(false);
-  const tasks = [
-    'Write 5 things you are grateful for right now.',
-    'Do 20 jumping jacks before continuing.',
-    'Summarize what you studied in 3 sentences.',
-    'Close all distracting tabs and take 5 deep breaths.',
-    'Write down why this task matters to your goal.',
-  ];
-  document.getElementById('penalty-task-text').textContent = tasks[Math.floor(Math.random()*tasks.length)];
-  document.getElementById('ai-penalty').classList.add('show');
-  userData.hp = Math.max(0, userData.hp - 10);
-  updateStats();
-  showToast('-10 HP for emergency exit 💔', 'red');
-}*/
-async function emergencyExit() {
-  clearInterval(timerInterval);
-  timerRunning = false;
-  setFocusMode(false);
-  userData.hp = Math.max(0, userData.hp - 10);
-  updateStats();
-  showToast('-10 HP for emergency exit 💔', 'red');
-
-  // Show overlay immediately with loading state
-  document.getElementById('penalty-task-text').textContent = '⏳ AI is generating your penalty task...';
-  document.getElementById('ai-penalty').classList.add('show');
-
-  try {
-    const data = await apiFetch('/api/distraction/break-task', {
-      method: 'POST',
-      body: JSON.stringify({
-        minutes_elapsed: timerStartedAt ? Math.floor((Date.now() - timerStartedAt) / 60000) : 10,
-        task_name: currentTaskName || 'your task'
-      })
-    });
-    const bt = data.break_task || {};
-    const taskText = (bt.title ? bt.title + ': ' : '') + (bt.instruction || 'Reflect on why you exited early.');
-    document.getElementById('penalty-task-text').textContent = taskText;
-    currentPenaltyTask = bt;
-
-  } catch(e) {
-    // Fallback if Groq API is down
-    const fallbacks = [
-      'Write 5 things you are grateful for right now.',
-      'Do 20 jumping jacks before continuing.',
-      'Summarize what you were working on in 3 sentences.',
-      'Close all distracting tabs and take 5 deep breaths.',
-    ];
-    document.getElementById('penalty-task-text').textContent =
-      fallbacks[Math.floor(Math.random() * fallbacks.length)];
-  }
-}
-function submitPenaltyAnswer() {
-  console.log('currentPenaltyTask:', currentPenaltyTask);
-  console.log('user typed:', document.getElementById('penalty-answer-input').value.trim());
-  const input = document.getElementById('penalty-answer-input');
-  const resultEl = document.getElementById('penalty-result');
-  const userAnswer = input.value.trim();
-
-  if (!userAnswer) {
-    showToast('Please type your answer first! ✏️');
-    return;
-  }
-
-  if (!currentPenaltyTask) {
-    // No AI task loaded yet (still loading) — just close
-    closeTimer();
-    showPage('tasks', document.querySelector('nav button:nth-child(2)'));
-    return;
-  }
-
-  const task = currentPenaltyTask;
-  let passed = false;
-
-  if (task.verify_type === 'submitted') {
-    passed = userAnswer.length >= 3;
-  } else if (task.verify_type === 'exact_match') {
-    passed = userAnswer.replace(/\s+/g, '').toLowerCase() === String(task.answer || '').replace(/\s+/g, '').toLowerCase();
-  } else if (task.verify_type === 'contains') {
-    passed = userAnswer.toLowerCase().includes(String(task.answer || '').toLowerCase());
-  } else if (task.verify_type === 'numeric') {
-    const numA = parseFloat(userAnswer);
-    const numB = parseFloat(String(task.answer || ''));
-    passed = Number.isFinite(numA) && Number.isFinite(numB) && Math.abs(numA - numB) < 0.01;
-  } else {
-    passed = false;
-  }
-
-  if (passed) {
-    resultEl.textContent = '✅ Correct! Unlocking...';
-    resultEl.style.color = 'var(--green)';
-    userData.xp += 25;
-    updateStats();
-    setTimeout(() => {
-      closeTimer();
-      input.value = '';
-      resultEl.textContent = '';
-      currentPenaltyTask = null;
-      showToast('Penalty cleared! +25 XP 🌱', 'green');
-      // Navigate to tasks page
-      showPage('tasks', document.querySelector('nav button:nth-child(2)'));
-    }, 1200);
-  } else {
-    resultEl.textContent = '❌ Wrong answer. Try again!';
-    resultEl.style.color = 'var(--red)';
-    input.value = '';
-    input.focus();
-    showToast('Incorrect! You must answer correctly to unlock 🔒', 'red');
-  }
-}
-function closeTimer() {
-  clearInterval(timerInterval);
-  setFocusMode(false);
-  document.getElementById('timer-overlay').classList.remove('open');
-  document.getElementById('ai-penalty').classList.remove('show');
-}
-
-// ══════════════════════════ FOCUS MODE & DISTRACTION DETECTION ══════════════════════════
-function setFocusMode(active) {
-  focusModeActive = active;
-  const badge = document.getElementById('focus-badge');
-  if (active) {
-    badge.classList.add('active');
-  } else {
-    badge.classList.remove('active');
-  }
-}
-
-// KEY: visibilitychange event fires when user switches tabs/apps
-document.addEventListener('visibilitychange', () => {
-  if (!focusModeActive) return; // only care during active focus sessions
-
-  if (document.hidden) {
-    // User left the tab
-    tabSwitchTime = Date.now();
-  } else {
-    // User came back
-    if (tabSwitchTime) {
-      const awaySeconds = Math.round((Date.now() - tabSwitchTime) / 1000);
-      tabSwitchTime = null;
-
-      // Only trigger if away more than 3 seconds (ignore accidental switches)
-      if (awaySeconds >= 3) {
-        showDistractionOverlay(awaySeconds);
-      }
-    }
-  }
-});
-
-// Also detect window blur/focus as backup (catches alt-tab on desktop)
-window.addEventListener('blur', () => {
-  if (!focusModeActive) return;
-  if (!tabSwitchTime) tabSwitchTime = Date.now();
-});
-
-window.addEventListener('focus', () => {
-  if (!focusModeActive) return;
-  if (tabSwitchTime) {
-    const awaySeconds = Math.round((Date.now() - tabSwitchTime) / 1000);
-    tabSwitchTime = null;
-    if (awaySeconds >= 3) showDistractionOverlay(awaySeconds);
-  }
-});
-
-function showDistractionOverlay(awaySeconds) {
-  const overlay = document.getElementById('distraction-overlay');
-  const icons = ['😤','😬','🙈','👀','😅'];
-  document.getElementById('distraction-icon').textContent = icons[Math.floor(Math.random()*icons.length)];
-
-  const mins = Math.floor(awaySeconds / 60);
-  const secs = awaySeconds % 60;
-  const awayStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-
-  document.getElementById('distraction-title').textContent = 'You were gone for ' + awayStr;
-  document.getElementById('distraction-sub').textContent =
-    `You left "${currentTaskName}".\nWere you distracted or was it work-related?`;
-  document.getElementById('distraction-count').textContent = distractionCount;
-
-  // Reset break task card
-  document.getElementById('break-task-card').classList.remove('show');
-  document.getElementById('distraction-buttons').style.display = 'flex';
-  document.getElementById('distraction-ai-loading').style.display = 'none';
-  document.getElementById('break-result').textContent = '';
-  document.getElementById('break-answer-input').value = '';
-
-  overlay.classList.add('open');
-  // Pause timer while overlay is showing
-  if (timerRunning) {
-    clearInterval(timerInterval);
-    timerRunning = false;
-    document.getElementById('timer-start-btn').textContent = '▶ Resume';
-  }
-}
-
-function dismissDistraction() {
-  // User says it was work-related — no penalty, just close
-  document.getElementById('distraction-overlay').classList.remove('open');
-  logDistraction(false);
-  showToast('Good! Back to work 💪', 'green');
-  // Resume timer
-  toggleTimer();
-}
-
-async function admitDistraction() {
-  // User admits distraction — generate break task
-  distractionCount++;
-  document.getElementById('distraction-count').textContent = distractionCount;
-  document.getElementById('distraction-buttons').style.display = 'none';
-  document.getElementById('distraction-ai-loading').style.display = 'flex';
-
-  // Deduct HP based on how many times distracted
-  const hpLoss = Math.min(5 * distractionCount, 15);
-  userData.hp = Math.max(0, userData.hp - hpLoss);
-  updateStats();
-
-  // Calculate minutes elapsed in timer
-  const minutesElapsed = timerStartedAt
-    ? Math.floor((Date.now() - timerStartedAt) / 60000)
-    : 10;
-
-  // Generate AI break task
-  try {
-    const breakTask = await generateBreakTaskAI(minutesElapsed, currentTaskName);
-    currentBreakTask = breakTask;
-    document.getElementById('distraction-ai-loading').style.display = 'none';
-    showBreakTask(breakTask, minutesElapsed);
-  } catch (e) {
-    // Fallback tasks if API fails
-    const fallbacks = getFallbackBreakTask(minutesElapsed);
-    currentBreakTask = fallbacks;
-    document.getElementById('distraction-ai-loading').style.display = 'none';
-    showBreakTask(fallbacks, minutesElapsed);
-  }
-
-  logDistraction(true);
-}
-
-async function generateBreakTaskAI(minutesElapsed, taskName) {
-  const data = await apiFetch('/api/distraction/break-task', {
-    method: 'POST',
-    body: JSON.stringify({
-      minutes_elapsed: minutesElapsed,
-      task_name: taskName
-    })
-  });
-  const bt = data.break_task || {};
-  return {
-    title: bt.title,
-    instruction: bt.instruction,
-    answer: bt.answer,
-    verify_type: bt.verify_type,
-    hint: bt.hint,
-    tier: data.difficulty?.tier || 'medium'
-  };
- }
-
-  /*const data = await response.json();
-  const raw = data.content?.map(c => c.text || '').join('') || '';
-  const clean = raw.replace(/```json|```/g, '').trim();
-  return JSON.parse(clean);*/
-
-
-function getFallbackBreakTask(minutesElapsed) {
-  const tasks = {
-    hard: { title: 'Memory Recall', instruction: 'Memorize: 8, 3, 7, 1, 5. Now type them back in order.', answer: '83715', verify_type: 'exact_match', hint: 'Think in pairs: 83 | 71 | 5', tier: 'hard' },
-    medium: { title: 'Unscramble Word', instruction: 'Unscramble: F O C S U E D', answer: 'FOCUSED', verify_type: 'exact_match', hint: "It's what you're trying to be.", tier: 'medium' },
-    easy: { title: 'Re-entry Pledge', instruction: "Type this: 'I will finish my task without stopping.'", answer: null, verify_type: 'submitted', hint: null, tier: 'easy' }
-  };
-  return minutesElapsed <= 5 ? tasks.hard : minutesElapsed <= 15 ? tasks.medium : tasks.easy;
-}
-
-function showBreakTask(task, minutesElapsed) {
-  const card = document.getElementById('break-task-card');
-  document.getElementById('break-task-title').textContent = task.title || 'Re-entry Task';
-  document.getElementById('break-task-instruction').textContent = task.instruction;
-  document.getElementById('break-task-hint').textContent = task.hint ? '💡 Hint: ' + task.hint : '';
-
-  // Tier badge
-  const tierBadge = document.getElementById('break-task-tier-badge');
-  const tier = task.tier || 'medium';
-  tierBadge.textContent = tier.charAt(0).toUpperCase() + tier.slice(1);
-  tierBadge.className = 'break-task-tier';
-  tierBadge.classList.add(tier === 'hard' ? 'tier-hard' : tier === 'easy' ? 'tier-easy' : 'tier-medium');
-
-  // Timer bar animation
-  const timeLimits = { hard: 120, 'medium-hard': 90, medium: 60, easy: 30 };
-  const timeLimit = timeLimits[tier] || 60;
-  let timeLeft = timeLimit;
-  const fill = document.getElementById('break-task-timer-fill');
-  fill.style.width = '100%';
-  clearInterval(breakTaskTimerInterval);
-  breakTaskTimerInterval = setInterval(() => {
-    timeLeft--;
-    fill.style.width = (timeLeft / timeLimit * 100) + '%';
-    if (timeLeft <= 0) {
-      clearInterval(breakTaskTimerInterval);
-      fill.style.width = '0%';
-      if (!document.getElementById('break-result').textContent) {
-        document.getElementById('break-result').textContent = "Time's up! HP -5";
-        document.getElementById('break-result').className = 'break-result fail';
-        userData.hp = Math.max(0, userData.hp - 5);
-        updateStats();
-      }
-    }
-  }, 1000);
-
-  card.classList.add('show');
-  document.getElementById('break-answer-input').placeholder =
-    task.verify_type === 'submitted' ? 'Type it out to continue...' : 'Your answer...';
-  document.getElementById('break-answer-input').focus();
-}
-
-function submitBreakAnswer() {
-  if (!currentBreakTask) return;
-  const userAnswer = document.getElementById('break-answer-input').value.trim();
-  if (!userAnswer) return;
-
-  clearInterval(breakTaskTimerInterval);
-  document.getElementById('break-task-timer-fill').style.width = '0%';
-
-  let passed = false;
-  const task = currentBreakTask;
-
-  if (task.verify_type === 'submitted') {
-    passed = userAnswer.length > 0;
-  } else if (task.verify_type === 'exact_match') {
-    passed = userAnswer.toLowerCase() === String(task.answer || '').toLowerCase();
-  } else if (task.verify_type === 'contains') {
-    passed = userAnswer.toLowerCase().includes(String(task.answer || '').toLowerCase());
-  }
-
-  const resultEl = document.getElementById('break-result');
-  if (passed) {
-    resultEl.textContent = '✅ Correct! Focus mode re-engaged.';
-    resultEl.className = 'break-result pass';
-    userData.xp += 25;
-    updateStats();
-    setTimeout(() => {
-      document.getElementById('distraction-overlay').classList.remove('open');
-      currentBreakTask = null;
-      showToast('Back in focus! +25 XP 🎯', 'green');
-      // Resume timer
-      if (document.getElementById('timer-overlay').classList.contains('open')) toggleTimer();
-    }, 1500);
-  } else {
-    resultEl.textContent = '❌ Not quite. Answer: ' + (task.answer || '—');
-    resultEl.className = 'break-result fail';
-    userData.hp = Math.max(0, userData.hp - 3);
-    updateStats();
-    setTimeout(() => {
-      // Close anyway after wrong answer — no infinite loops
-      document.getElementById('distraction-overlay').classList.remove('open');
-      currentBreakTask = null;
-    }, 2000);
-  }
-}
-
-function logDistraction(wasDistracted) {
-  const now = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-  distractionLog.push({ time: now, distracted: wasDistracted, task: currentTaskName });
-  updateDistractionLog();
-
-  // Update focus score
-  const focusScore = Math.max(0, 100 - distractionCount * 12);
-  document.getElementById('home-focus-score').textContent = focusScore;
-  document.getElementById('home-distraction-count').textContent = distractionCount;
-}
-
-function updateDistractionLog() {
-  const list = document.getElementById('distraction-log-list');
-  list.textContent = '';
-  if (distractionLog.length === 0) return;
-  distractionLog.slice(-4).reverse().forEach(d => {
-    const item = document.createElement('div');
-    item.className = 'distraction-log-item';
-    const dot = document.createElement('div');
-    dot.className = 'd-log-dot ' + (d.distracted ? 'caught' : 'returned');
-    const txt = document.createElement('div');
-    txt.style.cssText = 'flex:1;font-size:0.78rem;';
-    txt.textContent = `${d.distracted ? '😤 Distraction caught' : '✅ Work-related switch'} — ${d.task}`;
-    const time = document.createElement('div');
-    time.style.cssText = 'font-size:0.7rem;color:var(--muted);';
-    time.textContent = d.time;
-    item.append(dot, txt, time);
-    list.appendChild(item);
-  });
-}
-
-// ══════════════════════════ ADD TASK (AI-POWERED) ══════════════════════════
-let voiceActive = false;
-let activeRecognition = null;
-
-function _voiceErrorMessage(errCode) {
-  if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-    return 'Microphone permission denied. Please type your entry instead.';
-  }
-  if (errCode === 'no-speech') {
-    return 'No speech detected. Try again or type your entry.';
-  }
-  return 'Could not access microphone — please type your entry.';
-}
-
-function toggleVoice() {
-  const btn = document.getElementById('voice-btn');
-  if (voiceActive) {
-    voiceActive = false;
-    btn.classList.remove('recording');
-    if (activeRecognition) {
-      try { activeRecognition.stop(); } catch {}
-      activeRecognition = null;
-    }
-    return;
-  }
-  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Ctor) {
-    showToast('Voice input is not supported in this browser. Type your task!');
-    return;
-  }
-  try {
-    const recog = new Ctor();
-    activeRecognition = recog;
-    voiceActive = true;
-    btn.classList.add('recording');
-    recog.onresult = e => {
-      document.getElementById('new-task-input').value = e.results[0][0].transcript;
-      btn.classList.remove('recording');
-      voiceActive = false;
-      activeRecognition = null;
-    };
-    recog.onerror = e => {
-      btn.classList.remove('recording');
-      voiceActive = false;
-      activeRecognition = null;
-      showToast(_voiceErrorMessage(e && e.error));
-    };
-    recog.onend = () => {
-      btn.classList.remove('recording');
-      voiceActive = false;
-      activeRecognition = null;
-    };
-    recog.start();
-  } catch {
-    btn.classList.remove('recording');
-    voiceActive = false;
-    activeRecognition = null;
-    showToast('Could not start voice input. Please type your task.');
-  }
-}
-
-function _startSimpleVoice(inputId) {
-  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Ctor) { showToast('Voice input is not supported in this browser. Please type instead.'); return; }
-  try {
-    const r = new Ctor();
-    r.onresult = e => { document.getElementById(inputId).value = e.results[0][0].transcript; };
-    r.onerror = e => { showToast(_voiceErrorMessage(e && e.error)); };
-    r.start();
-  } catch {
-    showToast('Could not start voice input. Please type instead.');
-  }
-}
-function toggleVoiceHabit() { _startSimpleVoice('habit-input'); }
-function toggleVoiceLearning() { _startSimpleVoice('learning-input'); }
-
-async function addTask() {
-  const input = document.getElementById('new-task-input');
-  const val = input.value.trim();
-  if (!val) { showToast('Please enter a task first!'); return; }
-
-  const btn = document.getElementById('add-task-btn');
-  const loading = document.getElementById('task-ai-loading');
-  btn.disabled = true;
-  loading.style.display = 'flex';
-  document.getElementById('ai-tasks-result').classList.remove('show');
-
-  try {
-    const data = await apiFetch('/api/tasks/generate', {
-      method: 'POST',
-      body: JSON.stringify({ text: val })
-    });
-    const tasks = data.tasks || [];
-
-    input.value = '';
-
-    if (tasks.length === 0) {
-      loading.style.display = 'none';
-      btn.disabled = false;
-      showToast('Could not parse tasks. Try again.');
-      return;
-    }
-
-    let savedIds = [];
-    // Persist generated tasks to DB when authenticated before displaying final results
-    if (getAuthToken()) {
-      try {
-        const saved = await apiFetch('/api/tasks/save', {
-          method: 'POST',
-          body: JSON.stringify({ tasks })
-        });
-        savedIds = Array.isArray(saved.task_ids) ? saved.task_ids : [];
-      } catch {}
-    }
-
-    addTasksToMatrix(tasks);
-    addTasksToList(tasks, savedIds);
-    displayAITasks(tasks);
-    loading.style.display = 'none';
-    btn.disabled = false;
-  } catch (e) {
-    loading.style.display = 'none';
-    btn.disabled = false;
-    // Fallback: simple classification
-    const physKeywords = ['walk','run','gym','workout','exercise','jog','yoga','swim','sport','clean','cook'];
-    const isPhysical = physKeywords.some(kw => val.toLowerCase().includes(kw));
-    addSimpleTask(val, isPhysical ? 'physical' : 'static');
-    showToast('Added task (AI unavailable) 🎯');
-  }
-}
-
-const quadrantColors = { 'Do First': '#4ade80', 'Schedule': '#60a5fa', 'Delegate': '#fbbf24', 'Eliminate': '#f87171' };
-const quadrantEmoji = { 'Do First': '🔴', 'Schedule': '🔵', 'Delegate': '🟡', 'Eliminate': '⚪' };
-
-function displayAITasks(tasks) {
-  const container = document.getElementById('ai-tasks-result');
-  container.textContent = '';
-  const heading = document.createElement('div');
-  heading.style.cssText = "font-family:'Syne',sans-serif;font-size:0.75rem;font-weight:700;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;";
-  heading.textContent = 'AI Prioritized ✦';
-  container.appendChild(heading);
-
-  tasks.forEach(t => {
-    const color = quadrantColors[t.quadrant] || '#94a3b8';
-    const row = document.createElement('div');
-    row.className = 'ai-task-item';
-    const dot = document.createElement('div');
-    dot.className = 'ai-task-quadrant-dot';
-    dot.style.background = color;
-    dot.style.boxShadow = `0 0 6px ${color}`;
-    const body = document.createElement('div');
-    body.className = 'ai-task-text';
-    const nm = document.createElement('div');
-    nm.className = 'ai-task-name';
-    nm.textContent = t.task;
-    const meta = document.createElement('div');
-    meta.className = 'ai-task-meta';
-    meta.textContent = `${quadrantEmoji[t.quadrant] || ''} ${t.quadrant} · ${t.time_est} · ${t.priority} priority · ${t.type}`;
-    body.append(nm, meta);
-    row.append(dot, body);
-    container.appendChild(row);
-  });
-  container.classList.add('show');
-}
-
-function addTasksToMatrix(tasks) {
-  const maps = { 'Do First': 'matrix-do-first', 'Schedule': 'matrix-schedule', 'Delegate': 'matrix-delegate', 'Eliminate': 'matrix-eliminate' };
-  tasks.forEach(t => {
-    const el = document.getElementById(maps[t.quadrant]);
-    if (el) {
-      const div = document.createElement('div');
-      div.className = 'matrix-mini-task';
-      const star = document.createElement('span');
-      star.textContent = '✦ ';
-      div.append(star, document.createTextNode(t.task));
-      el.appendChild(div);
-    }
-  });
-}
-
-function addTasksToList(tasks, taskIds = []) {
-  tasks.forEach((t, idx) => addSimpleTask(t.task, t.type === 'physical' ? 'physical' : 'static', taskIds[idx] || null));
-}
-
-function addSimpleTask(name, type, taskId = null) {
-  const safeType = type === 'physical' ? 'physical' : 'static';
-  const list = document.getElementById(safeType + '-tasks');
-  const card = document.createElement('div');
-  card.className = 'task-card ' + (safeType === 'static' ? 'static-task' : 'physical-task');
-  card.setAttribute('data-name', name);
-  card.setAttribute('data-duration', '25');
-  if (taskId) card.setAttribute('data-task-id', String(taskId));
-
-  const check = document.createElement('div');
-  check.className = 'task-check';
-  check.setAttribute('role', 'button');
-  check.setAttribute('tabindex', '0');
-  check.setAttribute('aria-label', `Complete task: ${name}`);
-  check.addEventListener('click', (e) => { e.stopPropagation(); toggleCheck(check); });
-  check.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleCheck(check); }
-  });
-
-  const info = document.createElement('div');
-  info.className = 'task-info';
-  const nm = document.createElement('div');
-  nm.className = 'task-name';
-  nm.textContent = name;
-  const meta = document.createElement('div');
-  meta.className = 'task-meta';
-  meta.textContent = `Added · ${safeType} task`;
-  info.append(nm, meta);
-
-  const badge = document.createElement('span');
-  badge.className = `task-badge badge-${safeType}`;
-  badge.textContent = safeType === 'static' ? '25 min' : 'Physical';
-
-  card.append(check, info, badge);
-  if (taskId) {
-    const skipBtn = document.createElement('button');
-    skipBtn.type = 'button';
-    skipBtn.className = 'task-skip-btn';
-    skipBtn.textContent = 'Skip';
-    skipBtn.setAttribute('aria-label', `Skip task: ${name}`);
-    skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipTaskCard(card, skipBtn, check); });
-    card.appendChild(skipBtn);
-  }
-  if (safeType === 'static') {
-    card.addEventListener('click', function(e) {
-      if (!e.target.classList.contains('task-check') && !e.target.classList.contains('task-skip-btn') && !card.classList.contains('skipped')) {
-        openTimer(card);
-      }
-    });
-  }
-  list.appendChild(card);
-  switchTab(safeType);
-}
-
-async function skipTaskCard(card, skipBtn, checkEl) {
-  const taskId = card.getAttribute('data-task-id');
-  if (!taskId || !getAuthToken() || skipBtn.disabled) return;
-  try {
-    const res = await apiFetch(`/api/tasks/skip/${encodeURIComponent(taskId)}`, { method: 'POST', body: JSON.stringify({}) });
-    if (typeof res.hp === 'number') userData.hp = res.hp;
-    else userData.hp = Math.max(0, userData.hp - (res.hp_deducted || 10));
-    card.classList.add('skipped');
-    skipBtn.disabled = true;
-    skipBtn.textContent = 'Skipped';
-    checkEl.setAttribute('aria-disabled', 'true');
-    updateStats();
-    showToast(`-${res.hp_deducted || 10} HP · Task skipped.`, 'red');
-  } catch (err) {
-    showToast(err.message || 'Could not skip task.', 'red');
-  }
-}
-
-// ══════════════════════════ CHALLENGE ══════════════════════════
-function buildStreakGrid() {
-  const grid = document.getElementById('streak-grid');
-  grid.innerHTML = '';
-  for (let i = 1; i <= 21; i++) {
-    const d = document.createElement('div');
-    d.className = 'streak-day' + (i < challengeDay ? ' done' : '') + (i === challengeDay ? ' today' : '');
-    d.textContent = i;
-    grid.appendChild(d);
-  }
-}
-
-function getTreeEmoji(day) {
-  if (day <= 3) return { emoji: '🌱', label: 'Seed Sprouting' };
-  if (day <= 7) return { emoji: '🌿', label: 'Young Sapling' };
-  if (day <= 12) return { emoji: '🌳', label: 'Growing Tree' };
-  if (day <= 17) return { emoji: '🌲', label: 'Tall Tree' };
-  return { emoji: '🌴', label: 'Fruiting Tree' };
-}
-
-function startChallenge() {
-  const val = document.getElementById('habit-input').value.trim();
-  if (!val) { showToast('Please enter your habit first! 🌱'); return; }
-  challengeHabit = val; challengeDay = 1;
-  updateChallengeUI();
-  if (getAuthToken()) {
-    apiFetch('/api/tasks/streak', {
-      method: 'POST',
-      body: JSON.stringify({ day: challengeDay, habit: challengeHabit })
-    }).catch(() => {});
-  }
-  showToast('21-Day challenge started! 🌱 Day 1 begins now!', 'green');
-}
-
-function updateChallengeUI() {
-  const tree = getTreeEmoji(challengeDay);
-  document.getElementById('tree-emoji').textContent = tree.emoji;
-  document.getElementById('tree-stage-label').textContent = tree.label;
-  document.getElementById('tree-days-label').textContent = `Day ${challengeDay} of 21 · ${challengeHabit}`;
-  document.getElementById('c-days').textContent = challengeDay;
-  updateStats();
-  buildStreakGrid();
-  const homeTree = getTreeEmoji(challengeDay);
-  document.getElementById('home-sapling').textContent = homeTree.emoji;
-}
-
-// ══════════════════════════ REFLECTIONS (AI-POWERED) ══════════════════════════
-const catColors = { Mental: '#6366f1', Social: '#3b82f6', Physical: '#22c55e', Emotional: '#f472b6', Spiritual: '#a855f7' };
-
-async function addLearning() {
-  const input = document.getElementById('learning-input');
-  const val = input.value.trim();
-  if (!val) { showToast('Please enter a reflection first!'); return; }
-
-  const btn = document.getElementById('learning-btn');
-  const loading = document.getElementById('learning-ai-loading');
-  btn.disabled = true;
-  loading.style.display = 'flex';
-
-  try {
-    const data = await apiFetch('/api/reflection/submit', {
-      method: 'POST',
-      body: JSON.stringify({
-        date: new Date().toISOString().split('T')[0],
-        text: val
-      })
-    });
-    const insights = data.insights || [];
-
-    btn.disabled = false;
-    loading.style.display = 'none';
-    input.value = '';
-
-    insights.forEach(ins => {
-      learnings.push({ text: ins.insight, cat: ins.category, color: catColors[ins.category] || '#94a3b8', nudge: ins.nudge });
-    });
-
-    renderLearnings('all');
-    showToast(`${insights.length} insight${insights.length > 1 ? 's' : ''} added! 💡`, 'green');
-
-  } catch (e) {
-    btn.disabled = false;
-    loading.style.display = 'none';
-    // Fallback categorization
-    const cat = detectCategoryFallback(val);
-    learnings.push({ text: val, cat, color: catColors[cat] || '#94a3b8', nudge: 'Keep growing!' });
-    renderLearnings('all');
-    showToast('Learning added (AI offline) 💡');
-  }
-}
-
-function detectCategoryFallback(text) {
-  const t = text.toLowerCase();
-  if (/friend|talk|meet|social|family|connect|team/.test(t)) return 'Social';
-  if (/workout|run|walk|gym|exercise|sleep|eat|body|health/.test(t)) return 'Physical';
-  if (/feel|emotion|sad|happy|anxious|joy|love|fear|mood/.test(t)) return 'Emotional';
-  if (/meditat|peace|soul|purpose|meaning|gratitude|mindful/.test(t)) return 'Spiritual';
-  return 'Mental';
-}
-
-function renderLearnings(filter) {
-  const container = document.getElementById('learning-results');
-  container.textContent = '';
-  const filtered = filter === 'all' ? learnings : learnings.filter(l => l.cat === filter);
-  if (filtered.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = 'No learnings in this category yet';
-    container.appendChild(empty);
-    return;
-  }
-  filtered.forEach(l => {
-    const item = document.createElement('div');
-    item.className = 'learning-item';
-    const dot = document.createElement('div');
-    dot.className = 'learning-dot';
-    dot.style.background = l.color;
-    dot.style.boxShadow = `0 0 6px ${l.color}`;
-    const body = document.createElement('div');
-    body.style.flex = '1';
-    body.textContent = l.text;
-    if (l.nudge) {
-      const nudge = document.createElement('div');
-      nudge.style.cssText = 'font-size:0.72rem;color:var(--muted);margin-top:3px;font-style:italic;';
-      nudge.textContent = l.nudge;
-      body.appendChild(nudge);
-    }
-    const cat = document.createElement('span');
-    cat.style.cssText = `font-size:0.65rem;color:${l.color};font-family:'Syne',sans-serif;font-weight:700;`;
-    cat.textContent = l.cat;
-    item.append(dot, body, cat);
-    container.appendChild(item);
-  });
-}
-
-function filterLearnings(cat, el) {
-  document.querySelectorAll('.learning-tab').forEach(t => t.classList.remove('active'));
-  el.classList.add('active');
-  renderLearnings(cat);
-}
-
-// ══════════════════════════ CHATBOT (AI-POWERED) ══════════════════════════
-async function sendChat() {
-  const input = document.getElementById('chat-input');
-  const msg = input.value.trim();
-  if (!msg) return;
-  input.value = '';
-
-  appendMsg(msg, 'user');
-  const typing = appendMsg('Thinking…', 'bot typing');
-
-  try {
-    const data = await apiFetch('/api/chatbot/', {
-      method: 'POST',
-      body: JSON.stringify({
-        session_id: chatSessionId,
-        message: msg
-      })
-    });
-    const reply = data.bot_reply || 'Try again in a moment!';
-    typing.remove();
-    appendMsg(reply, 'bot');
-  } catch (e) {
-    typing.remove();
-    appendMsg('Having trouble connecting. Keep focused — I\'ll be back! 🌱', 'bot');
-  }
-}
-
-async function resetChat() {
-  const oldSessionId = chatSessionId;
-  try {
-    await apiFetch('/api/chatbot/reset', {
-      method: 'POST',
-      body: JSON.stringify({ session_id: oldSessionId })
-    });
-  } catch {}
-  chatSessionId = _generateSessionId();
-  const container = document.getElementById('chat-messages');
-  container.textContent = '';
-  appendMsg("Chat reset. Hey! 👋 What's on your mind?", 'bot');
-  showToast('Chat session cleared.', 'green');
-}
-
-function appendMsg(text, cls) {
-  const container = document.getElementById('chat-messages');
-  const el = document.createElement('div');
-  el.className = 'msg ' + cls;
-  el.textContent = text;
-  container.appendChild(el);
-  container.scrollTop = container.scrollHeight;
-  return el;
-}
-
-// ══════════════════════════ TOAST ══════════════════════════
-function showToast(msg, type) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.className = 'toast' + (type ? ' ' + type : '') + ' show';
-  setTimeout(() => t.classList.remove('show'), 3000);
-}
-
-// ══════════════════════════ PHYSICAL TASK NOTIFICATIONS ══════════════════════════
-function scheduleHalfwayNotification(taskName, durationMins) {
-  const halfTime = (durationMins / 2) * 60 * 1000;
-  setTimeout(() => showToast(`⏰ Halfway through "${taskName}"! Keep going 💪`, 'orange'), halfTime);
-}
-
-document.querySelectorAll('.physical-task').forEach(card => {
-  const name = card.getAttribute('data-name');
-  const dur = parseInt(card.getAttribute('data-duration'));
-  card.querySelector('.task-check').addEventListener('click', function(e) {
-    e.stopPropagation();
-    if (!this.classList.contains('checked')) {
-      scheduleHalfwayNotification(name, dur);
-      showToast(`Physical task started! Reminder at ${dur/2} min 🏃`, 'orange');
-    }
-  });
-});
-
-// ══════════════════════════ INIT ══════════════════════════
-async function loadUserData() {
-  if (getAuthToken()) {
-    try {
-      const data = await apiFetch('/api/tasks/get-user');
-      if (data.user) {
-        userData.userId = data.user.id;
-        userData.name   = data.user.name;
-        userData.age    = data.user.age;
-        userData.hp     = data.user.hp ?? 100;
-        userData.xp     = data.user.xp ?? 0;
-      }
-      if (data.challenge) {
-        challengeDay   = data.challenge.day   ?? 1;
-        challengeHabit = data.challenge.habit ?? '';
-      }
-      if (data.learnings) {
-        learnings = data.learnings.map(l => ({
-          text: l.text, cat: l.category,
-          color: catColors[l.category] || '#94a3b8', nudge: l.nudge
-        }));
-      }
-    } catch(e) {
-      console.log('Session load skipped:', e);
-    }
-  }
-  // Always run UI updates after load attempt
-  updateStats();
-  updateChallengeUI();
-  buildStreakGrid();
-  renderLearnings('all');
-
-  // If user already exists in DB, skip onboarding
-  if (userData.name) {
-    document.getElementById('user-name-display').textContent = userData.name;
-    document.getElementById('page-onboarding').classList.remove('active');
-    document.getElementById('page-home').classList.add('active');
-    document.querySelector('nav').style.display = 'flex';
-    updateGreeting();
-  }
-}
-
-loadUserData();
-</script>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

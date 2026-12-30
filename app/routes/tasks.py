@@ -88,6 +88,8 @@ def get_user_route():
         return json_error("User not found", 404)
 
     reflections = get_all_reflections(uid)
+    tasks = get_tasks_for_user(uid)
+    completed_tasks_count = sum(1 for t in tasks if t.get("status") == "completed")
     learnings = [
         {
             "text": r["key_learnings"],
@@ -101,6 +103,8 @@ def get_user_route():
         jsonify(
             {
                 "user": user,
+                "tasks": tasks,
+                "completed_tasks_count": completed_tasks_count,
                 "challenge": {
                     "day": max(1, int(user.get("habit_streak") or 1)),
                     "habit": user.get("habit_name") or "",
