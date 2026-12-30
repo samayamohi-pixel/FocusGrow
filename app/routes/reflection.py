@@ -32,7 +32,7 @@ def save_reflection_route():
         return err
 
     data = get_json_body(required=True)
-    if data.get("user_id") is not None and int(data["user_id"]) != uid:
+    if data.get("user_id") is not None and clean_int(data["user_id"], "user_id", 1, 10**9) != uid:
         return json_error("Forbidden: cannot save reflection for another user", 403)
 
     date_str = clean_date(data.get("date"))
@@ -68,7 +68,7 @@ def submit_reflection_route():
         return err
 
     data = get_json_body(required=True)
-    if data.get("user_id") is not None and int(data["user_id"]) != uid:
+    if data.get("user_id") is not None and clean_int(data["user_id"], "user_id", 1, 10**9) != uid:
         return json_error("Forbidden: cannot submit reflection for another user", 403)
 
     date_str = clean_date(data.get("date"))

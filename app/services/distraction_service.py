@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from app.database import utc_now_iso
@@ -229,7 +230,11 @@ def verify_answer(break_task: dict[str, Any], user_answer: str) -> dict[str, Any
             )
     elif verify_type == "numeric":
         try:
-            passed = abs(float(answer_clean) - float(correct_answer)) < 0.01
+            u_num = float(answer_clean)
+            c_num = float(correct_answer)
+            if not (math.isfinite(u_num) and math.isfinite(c_num)):
+                raise ValueError("Non-finite number")
+            passed = abs(u_num - c_num) < 0.01
             msg = (
                 "Correct. Focus mode re-engaged."
                 if passed

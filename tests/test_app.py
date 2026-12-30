@@ -52,17 +52,19 @@ def test_database_tables_and_indexes_initialized(app):
         assert "idx_reflections_user_date" in indexes
 
 
-def test_production_config_disables_debug():
+def test_production_config_disables_debug(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "prod-test-persistent-secret-key-12345")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "prod_cfg.db"))
     prod = create_app("production")
     assert prod.config["DEBUG"] is False
     assert prod.config["TESTING"] is False
 
 
 def test_cors_respects_configured_origins(tmp_path, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "prod-test-persistent-secret-key-12345")
     monkeypatch.setenv("CORS_ORIGINS", "https://allowed.example.com")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "cors.db"))
     app = create_app("production")
-    app.config["CORS_ORIGINS"] = ["https://allowed.example.com"]
     client = app.test_client()
 
     allowed = client.get("/api/tasks/get-user", headers={"Origin": "https://allowed.example.com"})

@@ -82,6 +82,52 @@
   nav button .nav-icon { font-size: 1.1rem; }
   nav button.active { background: var(--green); color: #000; }
 
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  .task-check:focus-visible,
+  .learning-tab:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 480px) {
+    .page {
+      padding: 1.25rem 0.9rem 6.5rem;
+    }
+    nav {
+      bottom: 0.75rem;
+      width: calc(100vw - 1.25rem);
+      max-width: 420px;
+      padding: 4px;
+      justify-content: space-between;
+    }
+    nav button {
+      flex: 1;
+      padding: 8px 6px;
+      font-size: 0.62rem;
+      letter-spacing: 0.02em;
+      min-width: 0;
+    }
+    nav button .nav-icon { font-size: 1rem; }
+    .onboard-logo { font-size: 1.8rem; }
+    .greeting { font-size: 1.35rem; }
+    .streak-grid { gap: 4px; }
+    .challenge-stats { gap: 8px; }
+    .chat-input-row { gap: 6px; }
+  }
+
+  @media (max-width: 340px) {
+    nav button {
+      padding: 7px 3px;
+      font-size: 0.56rem;
+    }
+    .page {
+      padding: 1rem 0.65rem 6rem;
+    }
+  }
+
   .page {
     display: none;
     min-height: 100vh;
@@ -803,7 +849,7 @@
 <body>
 
 <canvas id="star-canvas"></canvas>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!-- Focus mode badge -->
 <div class="focus-mode-badge" id="focus-badge">
@@ -1155,8 +1201,8 @@
   <div class="add-task-bar">
     <div class="add-task-title">+ Add Task (AI will prioritize it)</div>
     <div class="add-task-input-row">
-      <input class="add-task-input" id="new-task-input" placeholder="Brain dump your tasks..." onkeydown="if(event.key==='Enter')addTask()" />
-      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()" title="Voice input">🎙️</button>
+      <input class="add-task-input" id="new-task-input" aria-label="Task brain dump" placeholder="Brain dump your tasks..." onkeydown="if(event.key==='Enter')addTask()" />
+      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()" title="Voice input" aria-label="Toggle voice input for tasks">🎙️</button>
     </div>
     <button class="submit-task-btn" id="add-task-btn" onclick="addTask()">✨ Let AI Prioritize & Add</button>
     <div id="task-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
@@ -1178,8 +1224,8 @@
     <div class="challenge-input-title">What habit do you want to build?</div>
     <div class="challenge-input-sub">Speak or type your 21-day challenge</div>
     <div class="add-task-input-row">
-      <input class="add-task-input" id="habit-input" placeholder="e.g. Read 20 pages every day…" />
-      <button class="voice-btn" onclick="toggleVoiceHabit()">🎙️</button>
+      <input class="add-task-input" id="habit-input" aria-label="21-day habit name" placeholder="e.g. Read 20 pages every day…" />
+      <button class="voice-btn" onclick="toggleVoiceHabit()" title="Voice input" aria-label="Voice input for habit">🎙️</button>
     </div>
     <button class="submit-task-btn" onclick="startChallenge()">🌱 Start 21-Day Challenge</button>
   </div>
@@ -1213,9 +1259,9 @@
 
   <div class="section-title">Add Today's Learning 💡</div>
   <div class="learning-input-card">
-    <textarea class="learning-area" id="learning-input" placeholder="What did you learn today? AI will categorize it for you..." rows="3"></textarea>
+    <textarea class="learning-area" id="learning-input" aria-label="Daily reflection" placeholder="What did you learn today? AI will categorize it for you..." rows="3"></textarea>
     <div style="display:flex;gap:8px;">
-      <button class="voice-btn" onclick="toggleVoiceLearning()">🎙️</button>
+      <button class="voice-btn" onclick="toggleVoiceLearning()" title="Voice input" aria-label="Voice input for reflection">🎙️</button>
       <button class="submit-task-btn" id="learning-btn" style="flex:1;margin-top:0;" onclick="addLearning()">✨ AI Categorize</button>
     </div>
     <div id="learning-ai-loading" class="ai-loading" style="display:none;margin-top:10px;">
@@ -1266,19 +1312,19 @@
       <div class="msg bot">Hey! 👋 I'm your FocusGrow AI. Ask me to prioritize your tasks, reflect on your day, or motivate you. What's on your mind?</div>
     </div>
     <div class="chat-input-row">
-      <input class="chat-input" id="chat-input" placeholder="Ask anything…" onkeydown="if(event.key==='Enter')sendChat()" />
-      <button class="send-btn" onclick="sendChat()">➤</button>
+      <input class="chat-input" id="chat-input" aria-label="Message FocusGrow AI" placeholder="Ask anything…" onkeydown="if(event.key==='Enter')sendChat()" />
+      <button class="send-btn" onclick="sendChat()" aria-label="Send message">➤</button>
     </div>
   </div>
 </div>
 
 <!-- NAV -->
-<nav>
-  <button class="active" onclick="showPage('home', this)"><span class="nav-icon">🏠</span>Home</button>
-  <button onclick="showPage('tasks', this)"><span class="nav-icon">📋</span>Tasks</button>
-  <button onclick="showPage('challenge', this)"><span class="nav-icon">🌳</span>Challenge</button>
-  <button onclick="showPage('reflection', this)"><span class="nav-icon">🧘</span>Reflect</button>
-  <button onclick="showPage('chat', this)"><span class="nav-icon">🤖</span>AI</button>
+<nav aria-label="Primary navigation">
+  <button class="active" aria-label="Home" onclick="showPage('home', this)"><span class="nav-icon" aria-hidden="true">🏠</span>Home</button>
+  <button aria-label="Tasks" onclick="showPage('tasks', this)"><span class="nav-icon" aria-hidden="true">📋</span>Tasks</button>
+  <button aria-label="Challenge" onclick="showPage('challenge', this)"><span class="nav-icon" aria-hidden="true">🌳</span>Challenge</button>
+  <button aria-label="Reflect" onclick="showPage('reflection', this)"><span class="nav-icon" aria-hidden="true">🧘</span>Reflect</button>
+  <button aria-label="AI Assistant" onclick="showPage('chat', this)"><span class="nav-icon" aria-hidden="true">🤖</span>AI</button>
 </nav>
 
 <script>
@@ -1324,7 +1370,19 @@ resizeCanvas(); createStars(); animateStars();
 window.addEventListener('resize', () => { resizeCanvas(); createStars(); });
 
 // ══════════════════════════ STATE ══════════════════════════
-let userData = { userId: 1, name: '', age:0 , hp: 100, xp: 0 };
+function _generateSessionId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return 'session_' + window.crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(12);
+  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+    window.crypto.getRandomValues(bytes);
+    return 'session_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+}
+
+let userData = { userId: null, name: '', age: 0, hp: 100, xp: 0 };
 let currentStep = 1;
 let taskTab = 'static';
 let currentPenaltyTask = null;  // add this line
@@ -1333,7 +1391,7 @@ let timerSeconds = 25 * 60;
 let timerRunning = false;
 let timerDuration = 25 * 60;
 let currentTaskName = '';
-let chatSessionId = 'session_' + Date.now(); // unique per page load
+let chatSessionId = _generateSessionId(); // cryptographically random per page load
 let timerStartedAt = null; // track when timer started for distraction detection
 let challengeDay = 5;
 let challengeHabit = 'Read 20 pages';
@@ -1477,7 +1535,34 @@ function updateGreeting() {
 }
 
 // ══════════════════════════ TASK CHECK ══════════════════════════
-function toggleCheck(el) {
+async function toggleCheck(el) {
+  const card = el.closest('.task-card');
+  const taskId = card ? card.getAttribute('data-task-id') : null;
+  const isChecking = !el.classList.contains('checked');
+
+  if (taskId && getAuthToken()) {
+    if (!isChecking) {
+      showToast('Completed tasks cannot be unchecked to protect XP.', 'orange');
+      return;
+    }
+    try {
+      const res = await apiFetch(`/api/tasks/complete/${encodeURIComponent(taskId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ actual_mins: parseInt(card.getAttribute('data-duration') || '0', 10) || 0 })
+      });
+      el.classList.add('checked');
+      if (typeof res.xp === 'number') userData.xp = res.xp;
+      else userData.xp += (res.xp_awarded || 50);
+      tasksDone++;
+      updateStats();
+      document.getElementById('home-tasks-done').textContent = tasksDone;
+      showToast(`+${res.xp_awarded || 50} XP earned! 🌟`, 'green');
+    } catch (err) {
+      showToast(err.message || 'Could not update task.', 'red');
+    }
+    return;
+  }
+
   el.classList.toggle('checked');
   if (el.classList.contains('checked')) {
     userData.xp += 50; tasksDone++;
@@ -1968,16 +2053,63 @@ function updateDistractionLog() {
 
 // ══════════════════════════ ADD TASK (AI-POWERED) ══════════════════════════
 let voiceActive = false;
+let activeRecognition = null;
+
+function _voiceErrorMessage(errCode) {
+  if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+    return 'Microphone permission denied. Please type your entry instead.';
+  }
+  if (errCode === 'no-speech') {
+    return 'No speech detected. Try again or type your entry.';
+  }
+  return 'Could not access microphone — please type your entry.';
+}
+
 function toggleVoice() {
-  voiceActive = !voiceActive;
   const btn = document.getElementById('voice-btn');
-  if (voiceActive && 'webkitSpeechRecognition' in window) {
+  if (voiceActive) {
+    voiceActive = false;
+    btn.classList.remove('recording');
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch {}
+      activeRecognition = null;
+    }
+    return;
+  }
+  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) {
+    showToast('Voice input is not supported in this browser. Type your task!');
+    return;
+  }
+  try {
+    const recog = new Ctor();
+    activeRecognition = recog;
+    voiceActive = true;
     btn.classList.add('recording');
-    const recog = new webkitSpeechRecognition();
-    recog.onresult = e => { document.getElementById('new-task-input').value = e.results[0][0].transcript; btn.classList.remove('recording'); voiceActive = false; };
-    recog.onerror = () => { btn.classList.remove('recording'); voiceActive = false; };
+    recog.onresult = e => {
+      document.getElementById('new-task-input').value = e.results[0][0].transcript;
+      btn.classList.remove('recording');
+      voiceActive = false;
+      activeRecognition = null;
+    };
+    recog.onerror = e => {
+      btn.classList.remove('recording');
+      voiceActive = false;
+      activeRecognition = null;
+      showToast(_voiceErrorMessage(e && e.error));
+    };
+    recog.onend = () => {
+      btn.classList.remove('recording');
+      voiceActive = false;
+      activeRecognition = null;
+    };
     recog.start();
-  } else { btn.classList.remove('recording'); voiceActive = false; showToast('Voice not supported. Type your task!'); }
+  } catch {
+    btn.classList.remove('recording');
+    voiceActive = false;
+    activeRecognition = null;
+    showToast('Could not start voice input. Please type your task.');
+  }
 }
 
 function _startSimpleVoice(inputId) {
@@ -1986,7 +2118,7 @@ function _startSimpleVoice(inputId) {
   try {
     const r = new Ctor();
     r.onresult = e => { document.getElementById(inputId).value = e.results[0][0].transcript; };
-    r.onerror = () => { showToast('Could not access microphone — please type your entry.'); };
+    r.onerror = e => { showToast(_voiceErrorMessage(e && e.error)); };
     r.start();
   } catch {
     showToast('Could not start voice input. Please type instead.');
@@ -2021,15 +2153,19 @@ async function addTask() {
 
     displayAITasks(tasks);
     addTasksToMatrix(tasks);
-    addTasksToList(tasks);
 
+    let savedIds = [];
     // Persist generated tasks to DB when authenticated
     if (getAuthToken()) {
-      apiFetch('/api/tasks/save', {
-        method: 'POST',
-        body: JSON.stringify({ tasks })
-      }).catch(() => {});
+      try {
+        const saved = await apiFetch('/api/tasks/save', {
+          method: 'POST',
+          body: JSON.stringify({ tasks })
+        });
+        savedIds = Array.isArray(saved.task_ids) ? saved.task_ids : [];
+      } catch {}
     }
+    addTasksToList(tasks, savedIds);
   } catch (e) {
     loading.style.display = 'none';
     btn.disabled = false;
@@ -2090,17 +2226,18 @@ function addTasksToMatrix(tasks) {
   });
 }
 
-function addTasksToList(tasks) {
-  tasks.forEach(t => addSimpleTask(t.task, t.type === 'physical' ? 'physical' : 'static'));
+function addTasksToList(tasks, taskIds = []) {
+  tasks.forEach((t, idx) => addSimpleTask(t.task, t.type === 'physical' ? 'physical' : 'static', taskIds[idx] || null));
 }
 
-function addSimpleTask(name, type) {
+function addSimpleTask(name, type, taskId = null) {
   const safeType = type === 'physical' ? 'physical' : 'static';
   const list = document.getElementById(safeType + '-tasks');
   const card = document.createElement('div');
   card.className = 'task-card ' + (safeType === 'static' ? 'static-task' : 'physical-task');
   card.setAttribute('data-name', name);
   card.setAttribute('data-duration', '25');
+  if (taskId) card.setAttribute('data-task-id', String(taskId));
 
   const check = document.createElement('div');
   check.className = 'task-check';

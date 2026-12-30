@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from flask import Blueprint, jsonify
 
 from app.constants import ALLOWED_PHYSICAL_TASK_TYPES
@@ -26,7 +28,7 @@ def nudge_by_progress():
         progress = float(raw_progress)
     except (TypeError, ValueError):
         return json_error("'progress' must be a number between 0.0 and 1.0", 400)
-    if progress < 0.0 or progress > 1.0:
+    if not math.isfinite(progress) or progress < 0.0 or progress > 1.0:
         return json_error("'progress' must be between 0.0 and 1.0", 400)
 
     return jsonify(generate_physical_nudge(task_type, progress)), 200

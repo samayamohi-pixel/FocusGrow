@@ -73,12 +73,29 @@ pytest
 | `FLASK_ENV` | `development` | `development`, `testing`, or `production` |
 | `FLASK_DEBUG` | `false` | Always forced `false` in production |
 | `PORT` | `5000` | Port for `python run.py` |
-| `SECRET_KEY` | ephemeral random | **Set a strong persistent value in production** for signed session tokens |
+| `SECRET_KEY` | ephemeral random (dev only) | **Required in production** (≥16 chars, non-placeholder) for signed session tokens |
+| `SESSION_TOKEN_MAX_AGE` | `2592000` (30d) | Signed token lifetime in seconds |
 | `CORS_ORIGINS` | `http://127.0.0.1:5000,http://localhost:5000` | Comma-separated allowed origins (empty in production unless explicitly set) |
+| `RATE_LIMIT_ENABLED` | `true` | Enable in-memory per-IP rate limiting (`false` in testing) |
+| `RATE_LIMIT_DEFAULT` | `120` | Requests per minute per IP on general `/api/*` routes |
+| `RATE_LIMIT_STRICT` | `30` | Requests per minute per IP on auth and AI routes |
 | `DATABASE_PATH` | `<project_root>/focusgrow.db` | Absolute or relative SQLite database path |
 | `GROQ_API_KEY` | *(empty)* | Optional Groq key; missing key triggers safe fallback mode |
 | `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq chat model name |
-| `GROQ_TIMEOUT_SECONDS` | `12` | Request timeout for Groq API calls |
+| `GROQ_TIMEOUT_SECONDS` | `12` | Request timeout (clamped 1–60s) for Groq API calls |
+
+## Authentication & Security
+
+- `POST /api/tasks/create-user` issues an `itsdangerous` signed bearer token stored in browser `localStorage` (`focusgrow_token`) and sent via `Authorization: Bearer <token>` (or `X-User-Token`).
+- Protected routes enforce strict user ownership (`403 Forbidden` on cross-user access to tasks, reflections, Pomodoro sessions, and owned chatbot sessions; `401 Unauthorized` on missing, tampered, or expired tokens).
+- Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: microphone=(self)`, `Content-Security-Policy`, `Cache-Control: no-store` on `/api/*`, and `Strict-Transport-Security` in production.
+- All database queries use parameterized SQLite placeholders (`?`) and atomic `BEGIN IMMEDIATE` transactions prevent duplicate XP awards or HP deductions.
+- Production mode refuses to boot without a persistent `SECRET_KEY` (≥16 characters, non-placeholder) and forces `DEBUG = False`.
+
+## Voice Input & Notifications
+
+- Voice capture uses the browser `SpeechRecognition` / `webkitSpeechRecognition` API (supported primarily in Chromium browsers over HTTPS or `localhost`). Denied permissions, no-speech events, and unsupported browsers show clear toast messages and fall back to typing.
+- Pomodoro and physical-task nudges currently use in-app toast notifications (`role="status" aria-live="polite"`) rather than OS push notifications, so no browser notification permission prompt is required.
 
 ## Key API Endpoints
 
@@ -114,7 +131,11 @@ FLASK_ENV=production SECRET_KEY=<strong-random-hex> CORS_ORIGINS=https://your-do
 
 ## Known Limitations
 
-- Auth uses lightweight onboarding-issued signed tokens (no password login/OAuth yet).
-- SQLite is best suited for single-instance deployments; migrate to PostgreSQL for multi-instance production scaling.
-- Voice input relies on browser `SpeechRecognition` (Chrome/Edge) and gracefully falls back to text typing elsewhere.
-- AI features depend on Groq free/paid API availability and quotas.
+- **No password/OAuth authentication or server-side token revocation**: Onboarding issues signed `itsdangerous` tokens bound to `user_id`; tokens remain valid until expiry or `SECRET_KEY` rotation.
+- **No CSRF cookie layer needed for header tokens**: Because auth uses explicit `Authorization: Bearer` headers (not cookies), browsers do not auto-attach credentials cross-site; switching to cookies later would require CSRF protection.
+- **Single-process rate limiter & SQLite**: The built-in rate limiter is in-memory per process and SQLite is suited for single-instance hosting. For multi-worker production scaling, move rate limits to Redis and storage to PostgreSQL.
+- **Client-supplied break-task payload**: `/api/distraction/verify` evaluates the `break_task` JSON sent by the client (no XP/privilege is granted directly by this endpoint).
+- **Preloaded sample DOM items**: Default example tasks/learnings appear on first load before saving user items; checking unsaved sample tasks updates local UI counters only.
+- **Browser compatibility for voice input**: `SpeechRecognition` requires Chromium-based browsers on HTTPS or `localhost` and falls back to typing elsewhere.
+- **AI availability**: Live AI responses require a valid `GROQ_API_KEY` and available Groq API quota; otherwise deterministic fallbacks are used.
+- **Inline CSP allowance**: `script-src 'unsafe-inline'` and `style-src 'unsafe-inline'` remain because the UI is delivered as a single self-contained HTML file.

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections import defaultdict, deque
 from pathlib import Path
+from threading import Lock
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
@@ -16,6 +19,28 @@ from app.validation import ValidationError
 
 logger = logging.getLogger(__name__)
 
+_STRICT_RATE_PREFIXES = (
+    "/api/tasks/create-user",
+    "/api/tasks/generate",
+    "/api/reflection/analyse",
+    "/api/reflection/submit",
+    "/api/notifications/",
+    "/api/distraction/break-task",
+    "/api/chatbot/",
+)
+
+_CSP_POLICY = (
+    "default-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "script-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'"
+)
+
 
 def _configure_logging(debug: bool) -> None:
     level = logging.DEBUG if debug else logging.INFO
@@ -24,6 +49,32 @@ def _configure_logging(debug: bool) -> None:
             level=level,
             format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         )
+
+
+def _create_rate_limiter():
+    """Lightweight per-IP sliding-window rate limiter (single-process)."""
+    buckets: dict[str, deque[float]] = defaultdict(deque)
+    lock = Lock()
+
+    def check(key: str, limit: int, window_secs: int) -> tuple[bool, int]:
+        now = time.monotonic()
+        cutoff = now - window_secs
+        with lock:
+            dq = buckets[key]
+            while dq and dq[0] <= cutoff:
+                dq.popleft()
+            if len(dq) >= limit:
+                retry_after = max(1, int(window_secs - (now - dq[0])) + 1)
+                return False, retry_after
+            dq.append(now)
+            # Opportunistic cleanup when dict grows large
+            if len(buckets) > 5000:
+                stale = [k for k, v in buckets.items() if not v or v[-1] <= cutoff]
+                for k in stale:
+                    del buckets[k]
+        return True, 0
+
+    return check
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -44,10 +95,37 @@ def create_app(config_name: str | None = None) -> Flask:
         methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     )
 
-    if not is_groq_configured():
-        logger.warning(
-            "GROQ_API_KEY is not configured — AI features will use safe local fallbacks."
+    with app.app_context():
+        if not is_groq_configured():
+            logger.warning(
+                "GROQ_API_KEY is not configured — AI features will use safe local fallbacks."
+            )
+
+    rate_check = _create_rate_limiter()
+
+    @app.before_request
+    def enforce_rate_limit():
+        if not app.config.get("RATE_LIMIT_ENABLED", True):
+            return None
+        if request.method == "OPTIONS" or not request.path.startswith("/api/"):
+            return None
+        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown")
+        client_ip = client_ip.split(",")[0].strip() or "unknown"
+        is_strict = request.path.startswith(_STRICT_RATE_PREFIXES)
+        limit = int(
+            app.config.get("RATE_LIMIT_STRICT", 30)
+            if is_strict
+            else app.config.get("RATE_LIMIT_DEFAULT", 120)
         )
+        window = int(app.config.get("RATE_LIMIT_WINDOW_SECONDS", 60))
+        bucket_key = f"{client_ip}:{'strict' if is_strict else 'default'}"
+        allowed, retry_after = rate_check(bucket_key, limit, window)
+        if not allowed:
+            resp = jsonify({"error": "Too many requests. Please slow down."})
+            resp.status_code = 429
+            resp.headers["Retry-After"] = str(retry_after)
+            return resp
+        return None
 
     # Register blueprints
     from app.routes.chatbot import chatbot_bp
@@ -72,6 +150,13 @@ def create_app(config_name: str | None = None) -> Flask:
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "microphone=(self)")
+        response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+        if request.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        if app.config.get("ENV") == "production":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         return response
 
     @app.errorhandler(ValidationError)
@@ -102,11 +187,15 @@ def create_app(config_name: str | None = None) -> Flask:
     def handle_422(_err):
         return jsonify({"error": "Unprocessable entity"}), 422
 
+    @app.errorhandler(429)
+    def handle_429(_err):
+        return jsonify({"error": "Too many requests"}), 429
+
     @app.errorhandler(Exception)
     def handle_unexpected_error(err: Exception):
         if isinstance(err, HTTPException):
             return jsonify({"error": err.description or "HTTP error"}), err.code or 500
-        logger.exception("Unhandled server error: %s", err)
+        logger.exception("Unhandled server error: %s", type(err).__name__)
         return jsonify({"error": "An internal server error occurred"}), 500
 
     @app.route("/health", methods=["GET"])

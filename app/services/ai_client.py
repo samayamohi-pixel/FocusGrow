@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 from typing import Any
@@ -39,10 +40,13 @@ def get_model_name() -> str:
 
 
 def get_timeout_seconds() -> float:
-    """Return configured Groq request timeout."""
+    """Return configured Groq request timeout bounded safely to [1.0, 60.0]."""
     raw = _get_setting("GROQ_TIMEOUT_SECONDS", "12")
     try:
-        return max(1.0, min(60.0, float(raw)))
+        val = float(raw)
+        if not math.isfinite(val):
+            return 12.0
+        return max(1.0, min(60.0, val))
     except ValueError:
         return 12.0
 
@@ -64,7 +68,10 @@ def call_groq_chat(
     temperature: float = 0.4,
     model: str | None = None,
 ) -> str:
-    """Send chat completion request to Groq and return trimmed text content."""
+    """Send chat completion request to Groq and return trimmed text content.
+
+    Never leaks raw API errors, headers, or API keys to callers or logs.
+    """
     client = create_groq_client()
     chosen_model = model or get_model_name()
     try:
@@ -74,7 +81,21 @@ def call_groq_chat(
             messages=messages,
         )
     except Exception as exc:
-        logger.warning("Groq API call failed (model=%s): %s", chosen_model, exc)
+        exc_type = type(exc).__name__
+        status_code = getattr(exc, "status_code", None)
+        if status_code == 401 or "auth" in exc_type.lower():
+            logger.warning("Groq API authentication error (model=%s, type=%s)", chosen_model, exc_type)
+        elif status_code == 429 or "ratelimit" in exc_type.lower():
+            logger.warning("Groq API rate limit hit (model=%s, type=%s)", chosen_model, exc_type)
+        elif "timeout" in exc_type.lower():
+            logger.warning("Groq API timeout (model=%s, type=%s)", chosen_model, exc_type)
+        else:
+            logger.warning(
+                "Groq API call failed (model=%s, type=%s, status=%s)",
+                chosen_model,
+                exc_type,
+                status_code,
+            )
         raise AIUnavailableError("AI service temporarily unavailable") from exc
 
     choices = getattr(response, "choices", None) or []
@@ -99,7 +120,6 @@ def extract_json_payload(raw_text: str) -> Any:
         try:
             return json.loads(cleaned)
         except json.JSONDecodeError:
-            # Attempt extracting first balanced JSON array or object
             match = re.search(r"(\[.*\]|\{.*\})", cleaned, flags=re.DOTALL)
             if not match:
                 raise

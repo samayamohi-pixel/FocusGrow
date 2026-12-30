@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request
 
 from app.auth import issue_user_token, require_user
 from app.constants import (
+    ALLOWED_QUADRANTS,
     ALLOWED_TASK_STATUSES,
     ALLOWED_TASK_TYPES,
     DEFAULT_HP_PENALTY,
@@ -143,7 +144,7 @@ def save_tasks_route():
 
     data = get_json_body(required=True)
     body_uid = data.get("user_id")
-    if body_uid is not None and int(body_uid) != uid:
+    if body_uid is not None and clean_int(body_uid, "user_id", 1, 10**9) != uid:
         return json_error("Forbidden: cannot save tasks for another user", 403)
 
     tasks_payload = data.get("tasks")
@@ -164,6 +165,8 @@ def save_tasks_route():
         if task_type not in ALLOWED_TASK_TYPES:
             return json_error(f"'type' must be one of {sorted(ALLOWED_TASK_TYPES)}", 400)
         quadrant = clean_str(item.get("quadrant"), "quadrant", 30, default="Schedule") or "Schedule"
+        if quadrant not in ALLOWED_QUADRANTS:
+            return json_error(f"'quadrant' must be one of {sorted(ALLOWED_QUADRANTS)}", 400)
         priority = clean_str(item.get("priority"), "priority", 20, default="Medium").title()
         if priority not in {"High", "Medium", "Low"}:
             priority = "Medium"

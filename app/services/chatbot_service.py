@@ -47,8 +47,20 @@ def _prune_expired_sessions(conn) -> None:
     conn.execute("DELETE FROM chat_sessions WHERE updated_at < ?", (cutoff,))
 
 
-def get_session(session_id: str, user_id: int | None = None) -> dict[str, Any] | None:
-    """Fetch an active (non-expired) chat session scoped to user_id when provided."""
+def _can_access_session(row_user_id: int | None, caller_user_id: int | None) -> bool:
+    """Strict ownership rule: owned sessions require matching authenticated user_id."""
+    if row_user_id is None:
+        return True
+    return caller_user_id is not None and int(row_user_id) == int(caller_user_id)
+
+
+def get_session_access(
+    session_id: str, user_id: int | None = None
+) -> tuple[str, dict[str, Any] | None]:
+    """Fetch an active (non-expired) chat session with explicit ownership status.
+
+    Returns ('ok', session), ('not_found', None), or ('forbidden', None).
+    """
     with get_db() as conn:
         _prune_expired_sessions(conn)
         row = conn.execute(
@@ -56,16 +68,16 @@ def get_session(session_id: str, user_id: int | None = None) -> dict[str, Any] |
             (session_id,),
         ).fetchone()
         if not row:
-            return None
-        if user_id is not None and row["user_id"] not in (None, user_id):
-            return None
+            return "not_found", None
+        if not _can_access_session(row["user_id"], user_id):
+            return "forbidden", None
         try:
             history = json.loads(row["history_json"])
             if not isinstance(history, list):
                 history = []
         except json.JSONDecodeError:
             history = []
-        return {
+        return "ok", {
             "session_id": row["session_id"],
             "user_id": row["user_id"],
             "history": history,
@@ -74,8 +86,17 @@ def get_session(session_id: str, user_id: int | None = None) -> dict[str, Any] |
         }
 
 
-def save_session(session_id: str, history: list[dict[str, str]], user_id: int | None = None) -> None:
-    """Persist bounded conversation history (last MAX_CHAT_HISTORY_MESSAGES entries)."""
+def get_session(session_id: str, user_id: int | None = None) -> dict[str, Any] | None:
+    """Fetch an active (non-expired) chat session if accessible to user_id."""
+    outcome, session = get_session_access(session_id, user_id=user_id)
+    return session if outcome == "ok" else None
+
+
+def save_session(session_id: str, history: list[dict[str, str]], user_id: int | None = None) -> bool:
+    """Persist bounded conversation history (last MAX_CHAT_HISTORY_MESSAGES entries).
+
+    Returns False without modifying storage if session belongs to another user.
+    """
     trimmed = history[-MAX_CHAT_HISTORY_MESSAGES:]
     now = utc_now_iso()
     with get_db() as conn:
@@ -85,9 +106,12 @@ def save_session(session_id: str, history: list[dict[str, str]], user_id: int | 
             (session_id,),
         ).fetchone()
         if existing:
+            if not _can_access_session(existing["user_id"], user_id):
+                return False
+            new_owner = existing["user_id"] if existing["user_id"] is not None else user_id
             conn.execute(
-                "UPDATE chat_sessions SET history_json = ?, updated_at = ? WHERE session_id = ?",
-                (json.dumps(trimmed), now, session_id),
+                "UPDATE chat_sessions SET history_json = ?, user_id = ?, updated_at = ? WHERE session_id = ?",
+                (json.dumps(trimmed), new_owner, now, session_id),
             )
         else:
             conn.execute(
@@ -97,19 +121,25 @@ def save_session(session_id: str, history: list[dict[str, str]], user_id: int | 
                 """,
                 (session_id, user_id, json.dumps(trimmed), now, now),
             )
+    return True
 
 
-def delete_session(session_id: str, user_id: int | None = None) -> bool:
-    """Clear a chat session scoped to user_id when provided."""
+def delete_session(session_id: str, user_id: int | None = None) -> str:
+    """Clear a chat session with strict ownership check.
+
+    Returns 'ok', 'not_found', or 'forbidden'.
+    """
     with get_db() as conn:
-        if user_id is not None:
-            cur = conn.execute(
-                "DELETE FROM chat_sessions WHERE session_id = ? AND (user_id = ? OR user_id IS NULL)",
-                (session_id, user_id),
-            )
-        else:
-            cur = conn.execute("DELETE FROM chat_sessions WHERE session_id = ?", (session_id,))
-        return cur.rowcount > 0
+        row = conn.execute(
+            "SELECT user_id FROM chat_sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
+        if not row:
+            return "not_found"
+        if not _can_access_session(row["user_id"], user_id):
+            return "forbidden"
+        conn.execute("DELETE FROM chat_sessions WHERE session_id = ?", (session_id,))
+        return "ok"
 
 
 def parse_trigger(text: str) -> dict[str, Any] | None:
@@ -163,7 +193,9 @@ def dispatch_feature(trigger: dict[str, Any]) -> dict[str, Any]:
 
 def chat(session_id: str, user_message: str, user_id: int | None = None) -> dict[str, Any]:
     """Process a chat turn without corrupting history if the AI call fails."""
-    existing = get_session(session_id, user_id=user_id)
+    outcome, existing = get_session_access(session_id, user_id=user_id)
+    if outcome == "forbidden":
+        raise PermissionError("You do not have permission to access this chat session")
     history: list[dict[str, str]] = list(existing["history"]) if existing else []
 
     candidate_history = history + [{"role": "user", "content": user_message}]
