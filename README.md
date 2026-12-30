@@ -70,32 +70,40 @@ pytest
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `FLASK_ENV` | `development` | `development`, `testing`, or `production` |
-| `FLASK_DEBUG` | `false` | Always forced `false` in production |
+| `FLASK_ENV` | `development` | `development`, `testing`, `staging`, or `production` |
+| `FLASK_DEBUG` | `false` | Always forced `false` in `staging` and `production` |
 | `PORT` | `5000` | Port for `python run.py` |
-| `SECRET_KEY` | ephemeral random (dev only) | **Required in production** (≥16 chars, non-placeholder) for signed session tokens |
+| `SECRET_KEY` | ephemeral random (dev/staging) | **Required in production** (≥16 chars, non-placeholder) for signed session tokens |
 | `SESSION_TOKEN_MAX_AGE` | `2592000` (30d) | Signed token lifetime in seconds |
-| `CORS_ORIGINS` | `http://127.0.0.1:5000,http://localhost:5000` | Comma-separated allowed origins (empty in production unless explicitly set) |
-| `RATE_LIMIT_ENABLED` | `true` | Enable in-memory per-IP rate limiting (`false` in testing) |
-| `RATE_LIMIT_DEFAULT` | `120` | Requests per minute per IP on general `/api/*` routes |
-| `RATE_LIMIT_STRICT` | `30` | Requests per minute per IP on auth and AI routes |
+| `CORS_ORIGINS` | dev: `http://127.0.0.1:5000,http://localhost:5000`; staging/prod: *(empty)* | Comma-separated allowed frontend origin(s). Set your real deployed domain here; wildcard `*` is **rejected in production** |
+| `RATE_LIMIT_ENABLED` | `true` | Enable per-IP rate limiting (`false` in testing) |
+| `RATE_LIMIT_BACKEND` | `memory` | `memory` (single-process dev/demo) or `redis` (multi-worker prod; requires optional `redis` package) |
+| `RATE_LIMIT_REDIS_URL` | *(empty)* | Redis connection URL when `RATE_LIMIT_BACKEND=redis` (falls back safely to memory if unavailable) |
+| `RATE_LIMIT_DEFAULT` | `120` | Requests per minute per hashed IP on general `/api/*` routes |
+| `RATE_LIMIT_STRICT` | `30` | Requests per minute per hashed IP on auth and AI routes |
 | `DATABASE_PATH` | `<project_root>/focusgrow.db` | Absolute or relative SQLite database path |
+| `DATABASE_URL` | *(empty)* | Reserved for future PostgreSQL migration (active backend is SQLite) |
 | `GROQ_API_KEY` | *(empty)* | Optional Groq key; missing key triggers safe fallback mode |
 | `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq chat model name |
 | `GROQ_TIMEOUT_SECONDS` | `12` | Request timeout (clamped 1–60s) for Groq API calls |
 
-## Authentication & Security
+## Authentication, Token Storage & Production Roadmap
 
-- `POST /api/tasks/create-user` issues an `itsdangerous` signed bearer token stored in browser `localStorage` (`focusgrow_token`) and sent via `Authorization: Bearer <token>` (or `X-User-Token`).
-- Protected routes enforce strict user ownership (`403 Forbidden` on cross-user access to tasks, reflections, Pomodoro sessions, and owned chatbot sessions; `401 Unauthorized` on missing, tampered, or expired tokens).
-- Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: microphone=(self)`, `Content-Security-Policy`, `Cache-Control: no-store` on `/api/*`, and `Strict-Transport-Security` in production.
-- All database queries use parameterized SQLite placeholders (`?`) and atomic `BEGIN IMMEDIATE` transactions prevent duplicate XP awards or HP deductions.
-- Production mode refuses to boot without a persistent `SECRET_KEY` (≥16 characters, non-placeholder) and forces `DEBUG = False`.
+- The current `itsdangerous` signed bearer token (`POST /api/tasks/create-user`) is **prototype-level authentication** suitable for demos and staging:
+  - Prevents arbitrary `user_id` spoofing (`401` on missing/tampered/expired tokens, `403` on cross-user access).
+  - Supports explicit client-side logout (`POST /api/tasks/logout` + `Log out` button clears `localStorage` and resets UI state).
+  - **Known `localStorage` risk**: tokens in `localStorage` can be read if an XSS vulnerability is ever introduced. Mitigations in place include strict `script-src 'self'` CSP, safe DOM rendering (`textContent`/`createElement`), and zero tokens in logs.
+- **Required before full multi-user production launch**:
+  1. Add real accounts (hashed passwords via Argon2/bcrypt or OAuth) and server-side token/session revocation.
+  2. Migrate tokens from `localStorage` to `HttpOnly; Secure; SameSite=Lax` cookies with CSRF protection.
+  3. Move rate limiting to Redis (`RATE_LIMIT_BACKEND=redis`, `RATE_LIMIT_REDIS_URL=...`, install `redis`) for multi-worker deployments.
+  4. Migrate persistence from SQLite to PostgreSQL (SQLite is single-instance only and cannot scale horizontally on ephemeral disks).
+  5. Complete live staging verification with a real `GROQ_API_KEY` and physical-microphone mobile/desktop voice testing.
 
 ## Voice Input & Notifications
 
 - Voice capture uses the browser `SpeechRecognition` / `webkitSpeechRecognition` API (supported primarily in Chromium browsers over HTTPS or `localhost`). Denied permissions, no-speech events, and unsupported browsers show clear toast messages and fall back to typing.
-- Pomodoro and physical-task nudges currently use in-app toast notifications (`role="status" aria-live="polite"`) rather than OS push notifications, so no browser notification permission prompt is required.
+- Pomodoro and physical-task nudges use in-app toast notifications (`role="status" aria-live="polite"`) plus preview cards in the Tasks tab; no OS notification permission prompt is required.
 
 ## Key API Endpoints
 
@@ -138,4 +146,4 @@ FLASK_ENV=production SECRET_KEY=<strong-random-hex> CORS_ORIGINS=https://your-do
 - **Preloaded sample DOM items**: Default example tasks/learnings appear on first load before saving user items; checking unsaved sample tasks updates local UI counters only.
 - **Browser compatibility for voice input**: `SpeechRecognition` requires Chromium-based browsers on HTTPS or `localhost` and falls back to typing elsewhere.
 - **AI availability**: Live AI responses require a valid `GROQ_API_KEY` and available Groq API quota; otherwise deterministic fallbacks are used.
-- **Inline CSP allowance**: `script-src 'unsafe-inline'` and `style-src 'unsafe-inline'` remain because the UI is delivered as a single self-contained HTML file.
+- **Inline `style-src` allowance**: `script-src 'self'` no longer permits `'unsafe-inline'`, but `style-src 'self' 'unsafe-inline'` remains while 65 HTML `style="..."` attributes and 42 dynamic JS `.style.` updates are present in the single-page UI.

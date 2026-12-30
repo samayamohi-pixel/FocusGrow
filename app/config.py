@@ -65,12 +65,15 @@ class BaseConfig:
     GROQ_TIMEOUT_SECONDS = 12.0
 
     DATABASE_PATH = str((BASE_DIR / "focusgrow.db").resolve())
+    DATABASE_URL = ""  # Optional future PostgreSQL DSN; active backend is SQLite
     FRONTEND_DIR = str(BASE_DIR / "frontend")
     CORS_ORIGINS: list[str] = ["http://127.0.0.1:5000", "http://localhost:5000"]
     MAX_CONTENT_LENGTH = 1 * 1024 * 1024  # 1 MB request cap
     SESSION_TOKEN_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
     RATE_LIMIT_ENABLED = True
+    RATE_LIMIT_BACKEND = "memory"  # "memory" | "redis"
+    RATE_LIMIT_REDIS_URL = ""
     RATE_LIMIT_WINDOW_SECONDS = 60
     RATE_LIMIT_DEFAULT = 120
     RATE_LIMIT_STRICT = 30  # auth/AI endpoints
@@ -95,6 +98,15 @@ class TestingConfig(BaseConfig):
     RATE_LIMIT_ENABLED = False
 
 
+class StagingConfig(BaseConfig):
+    """Staging configuration with explicit CORS and non-debug runtime."""
+
+    ENV = "staging"
+    DEBUG = False
+    TESTING = False
+    CORS_ORIGINS = []
+
+
 class ProductionConfig(BaseConfig):
     """Hardened production configuration."""
 
@@ -107,6 +119,7 @@ class ProductionConfig(BaseConfig):
 CONFIG_MAP: dict[str, type[BaseConfig]] = {
     "development": DevelopmentConfig,
     "testing": TestingConfig,
+    "staging": StagingConfig,
     "production": ProductionConfig,
 }
 
@@ -136,8 +149,11 @@ def get_config(config_name: str | None = None) -> BaseConfig:
     cfg.GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant"
     cfg.GROQ_TIMEOUT_SECONDS = _parse_float(os.getenv("GROQ_TIMEOUT_SECONDS"), 12.0)
     cfg.DATABASE_PATH = _resolve_db_path()
+    cfg.DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
     cfg.SESSION_TOKEN_MAX_AGE = _parse_int(os.getenv("SESSION_TOKEN_MAX_AGE"), 60 * 60 * 24 * 30, 60)
     cfg.RATE_LIMIT_ENABLED = _parse_bool(os.getenv("RATE_LIMIT_ENABLED"), default=True)
+    cfg.RATE_LIMIT_BACKEND = os.getenv("RATE_LIMIT_BACKEND", "memory").strip().lower() or "memory"
+    cfg.RATE_LIMIT_REDIS_URL = os.getenv("RATE_LIMIT_REDIS_URL", "").strip()
     cfg.RATE_LIMIT_DEFAULT = _parse_int(os.getenv("RATE_LIMIT_DEFAULT"), 120, 1)
     cfg.RATE_LIMIT_STRICT = _parse_int(os.getenv("RATE_LIMIT_STRICT"), 30, 1)
 
@@ -154,7 +170,14 @@ def get_config(config_name: str | None = None) -> BaseConfig:
         cfg.TESTING = False
         cfg.CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS"), [])
         if "*" in cfg.CORS_ORIGINS:
-            logger.warning("Wildcard '*' in CORS_ORIGINS is insecure for production.")
+            raise RuntimeError("Wildcard '*' in CORS_ORIGINS is not allowed in production.")
+    elif name == "staging":
+        cfg.SECRET_KEY = os.getenv("SECRET_KEY", "").strip() or secrets.token_hex(32)
+        cfg.DEBUG = False
+        cfg.TESTING = False
+        cfg.CORS_ORIGINS = _parse_origins(os.getenv("CORS_ORIGINS"), [])
+        if "*" in cfg.CORS_ORIGINS:
+            logger.warning("Wildcard '*' in CORS_ORIGINS is insecure in staging.")
     else:
         cfg.SECRET_KEY = os.getenv("SECRET_KEY", "").strip() or secrets.token_hex(32)
         cfg.DEBUG = _parse_bool(os.getenv("FLASK_DEBUG"), default=False)

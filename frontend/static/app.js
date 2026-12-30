@@ -1298,6 +1298,28 @@ async function previewPhysicalNudge() {
   }
 }
 
+async function logoutUser() {
+  try {
+    await apiFetch('/api/tasks/logout', { method: 'POST', body: JSON.stringify({}) });
+  } catch {}
+  setAuthToken('');
+  userData = { userId: null, name: '', age: 0, hp: 100, xp: 0 };
+  tasksDone = 0;
+  challengeDay = 5;
+  challengeHabit = 'Read 20 pages';
+  chatSessionId = _generateSessionId();
+  document.getElementById('page-home').classList.remove('active');
+  document.getElementById('page-tasks').classList.remove('active');
+  document.getElementById('page-challenge').classList.remove('active');
+  document.getElementById('page-reflection').classList.remove('active');
+  document.getElementById('page-chat').classList.remove('active');
+  document.querySelector('nav').style.display = 'none';
+  document.querySelectorAll('.onboard-step').forEach(s => s.classList.remove('active'));
+  document.getElementById('step-1').classList.add('active');
+  document.getElementById('page-onboarding').classList.add('active');
+  showToast('Logged out. Session token cleared.', 'green');
+}
+
 // ══════════════════════════ EVENT BINDING (NO INLINE ON*) ══════════════════════════
 function bindEvents() {
   const on = (id, ev, fn) => {
@@ -1322,6 +1344,7 @@ function bindEvents() {
   on('voice-learning-btn', 'click', toggleVoiceLearning);
   on('learning-btn', 'click', addLearning);
   on('chat-reset-btn', 'click', resetChat);
+  on('logout-btn', 'click', logoutUser);
   on('chat-input', 'keydown', e => { if (e.key === 'Enter') sendChat(); });
   on('chat-send-btn', 'click', sendChat);
   on('notif-preview-btn', 'click', previewNotification);

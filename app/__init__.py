@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import logging
-import time
-from collections import defaultdict, deque
 from pathlib import Path
-from threading import Lock
 
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
@@ -14,6 +11,7 @@ from werkzeug.exceptions import HTTPException
 
 from app.config import get_config
 from app.database import init_db
+from app.rate_limit import build_bucket_key, create_rate_limiter
 from app.services.ai_client import is_groq_configured
 from app.validation import ValidationError
 
@@ -51,32 +49,6 @@ def _configure_logging(debug: bool) -> None:
         )
 
 
-def _create_rate_limiter():
-    """Lightweight per-IP sliding-window rate limiter (single-process)."""
-    buckets: dict[str, deque[float]] = defaultdict(deque)
-    lock = Lock()
-
-    def check(key: str, limit: int, window_secs: int) -> tuple[bool, int]:
-        now = time.monotonic()
-        cutoff = now - window_secs
-        with lock:
-            dq = buckets[key]
-            while dq and dq[0] <= cutoff:
-                dq.popleft()
-            if len(dq) >= limit:
-                retry_after = max(1, int(window_secs - (now - dq[0])) + 1)
-                return False, retry_after
-            dq.append(now)
-            # Opportunistic cleanup when dict grows large
-            if len(buckets) > 5000:
-                stale = [k for k, v in buckets.items() if not v or v[-1] <= cutoff]
-                for k in stale:
-                    del buckets[k]
-        return True, 0
-
-    return check
-
-
 def create_app(config_name: str | None = None) -> Flask:
     """Create and configure the FocusGrow Flask application."""
     cfg = get_config(config_name)
@@ -102,7 +74,10 @@ def create_app(config_name: str | None = None) -> Flask:
                 "GROQ_API_KEY is not configured — AI features will use safe local fallbacks."
             )
 
-    rate_check = _create_rate_limiter()
+    limiter = create_rate_limiter(
+        backend=str(app.config.get("RATE_LIMIT_BACKEND", "memory")),
+        redis_url=str(app.config.get("RATE_LIMIT_REDIS_URL", "")),
+    )
 
     @app.before_request
     def enforce_rate_limit():
@@ -119,8 +94,8 @@ def create_app(config_name: str | None = None) -> Flask:
             else app.config.get("RATE_LIMIT_DEFAULT", 120)
         )
         window = int(app.config.get("RATE_LIMIT_WINDOW_SECONDS", 60))
-        bucket_key = f"{client_ip}:{'strict' if is_strict else 'default'}"
-        allowed, retry_after = rate_check(bucket_key, limit, window)
+        bucket_key = build_bucket_key(client_ip, "strict" if is_strict else "default")
+        allowed, retry_after = limiter.check(bucket_key, limit, window)
         if not allowed:
             resp = jsonify({"error": "Too many requests. Please slow down."})
             resp.status_code = 429

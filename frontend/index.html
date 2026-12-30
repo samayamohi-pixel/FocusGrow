@@ -209,9 +209,12 @@
 
 <!-- ══════════════════════════ HOME ══════════════════════════ -->
 <div class="page" id="page-home">
-  <div class="page-header fade-in">
-    <div class="greeting">Good morning, <span id="user-name-display">Ananya</span>! 🌿</div>
-    <div class="sub-greeting">Let's make today count.</div>
+  <div class="page-header fade-in" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+    <div>
+      <div class="greeting">Good morning, <span id="user-name-display">Ananya</span>! 🌿</div>
+      <div class="sub-greeting">Let's make today count.</div>
+    </div>
+    <button class="chat-reset-btn" id="logout-btn" type="button" aria-label="Log out and clear session">Log out</button>
   </div>
 
   <div class="stat-row fade-in">

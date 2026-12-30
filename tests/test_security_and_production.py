@@ -58,6 +58,45 @@ def test_production_hardened_headers_and_cors(monkeypatch, tmp_path: Path):
     assert api_r.headers.get("Cache-Control") == "no-store"
     assert api_r.headers.get("Access-Control-Allow-Origin") != "https://evil.example.com"
 
+    # Configured real origin IS allowed
+    allowed_r = c.post(
+        "/api/tasks/generate",
+        json={"text": "study"},
+        headers={"Origin": "https://focusgrow.example.com"},
+    )
+    assert allowed_r.headers.get("Access-Control-Allow-Origin") == "https://focusgrow.example.com"
+
+    # Wildcard '*' CORS is strictly forbidden in production
+    monkeypatch.setenv("CORS_ORIGINS", "*")
+    with pytest.raises(RuntimeError, match="Wildcard"):
+        create_app("production")
+
+
+def test_staging_config_and_rate_limiter_fallback(monkeypatch, tmp_path: Path):
+    from app.rate_limit import InMemoryRateLimiter, build_bucket_key, create_rate_limiter
+
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "stage.db"))
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    stage_app = create_app("staging")
+    assert stage_app.debug is False
+    assert stage_app.testing is False
+    assert stage_app.config["CORS_ORIGINS"] == []
+
+    # Redis backend without URL or unreachable host safely falls back to in-memory
+    assert isinstance(create_rate_limiter("redis", ""), InMemoryRateLimiter)
+    assert isinstance(create_rate_limiter("memory", ""), InMemoryRateLimiter)
+
+    # Bucket key hashes raw IP (does not retain raw address)
+    key = build_bucket_key("203.0.113.42", "strict")
+    assert "203.0.113.42" not in key
+    assert key.endswith(":strict")
+
+
+def test_logout_endpoint_returns_safe_message(client):
+    res = client.post("/api/tasks/logout", json={})
+    assert res.status_code == 200
+    assert "token" in res.get_json()["message"].lower()
+
 
 def test_token_tampering_and_expiration(app, client, auth_user):
     uid, _ = auth_user

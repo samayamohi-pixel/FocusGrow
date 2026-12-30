@@ -297,6 +297,11 @@ def test_full_user_journey_e2e(live_server: str, browser_context):
     assert page.locator("#static-tasks .task-card[data-task-id] .task-check.checked").count() == 1
     assert page.locator("#physical-tasks .task-card[data-task-id].skipped .task-skip-btn").is_disabled() is True
 
+    # Verify explicit logout clears client token and returns to onboarding
+    page.click("#logout-btn")
+    page.wait_for_selector("#page-onboarding.active", timeout=5000)
+    assert page.evaluate("() => localStorage.getItem('focusgrow_token')") is None
+
     assert page_errors == [], f"Uncaught page errors: {page_errors}"
     assert console_errors == [], f"Console errors: {console_errors}"
     assert failed_requests == [], f"Failed local requests: {failed_requests}"

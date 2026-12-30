@@ -68,6 +68,16 @@ def create_user_route():
     )
 
 
+@tasks_bp.route("/logout", methods=["POST"])
+def logout_route():
+    """Acknowledge client-side logout.
+
+    Stateless signed tokens cannot be revoked server-side without a persistent token store;
+    the client clears its stored token upon receiving this response.
+    """
+    return jsonify({"message": "Logged out. Please clear the client session token."}), 200
+
+
 @tasks_bp.route("/get-user", methods=["GET"])
 def get_user_route():
     """Return the authenticated user's profile, streak challenge, and reflections."""
