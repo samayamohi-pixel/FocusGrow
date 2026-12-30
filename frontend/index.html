@@ -1391,6 +1391,39 @@ function toggleChip(el) { el.classList.toggle('selected'); }
   showToast('Welcome, ' + userData.name + '! 🌱 Let\'s grow!', 'green');
   updateGreeting();
 }*/
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getAuthToken() {
+  try { return localStorage.getItem('focusgrow_token') || ''; } catch { return ''; }
+}
+
+function setAuthToken(token) {
+  try {
+    if (token) localStorage.setItem('focusgrow_token', token);
+    else localStorage.removeItem('focusgrow_token');
+  } catch {}
+}
+
+async function apiFetch(url, options = {}) {
+  const token = getAuthToken();
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await fetch(url, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401) setAuthToken('');
+    throw new Error(data.error || `Request failed (${response.status})`);
+  }
+  return data;
+}
+
 async function completeOnboarding() {
   const name = document.getElementById('ob-name').value.trim();
   const age = document.getElementById('ob-age').value;
@@ -1403,26 +1436,22 @@ async function completeOnboarding() {
   }
 
   try {
-    // Save user to backend DB
-    const response = await fetch('/api/tasks/create-user', {
+    const data = await apiFetch('/api/tasks/create-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: name,
-        age: parseInt(age),
+        age: parseInt(age, 10),
         goals: interest
       })
     });
-
-    const data = await response.json();
-    userData.userId = data.user_id;  // store for later API calls
+    if (data.token) setAuthToken(data.token);
+    userData.userId = data.user_id;
     userData.name = name;
     userData.age = age;
-
   } catch (e) {
-    // Still proceed even if DB save fails
     userData.name = name;
     userData.age = age;
+    showToast('Started in offline mode — data will not sync until reconnected.', 'orange');
   }
 
   // Proceed to home
@@ -1438,7 +1467,13 @@ document.querySelector('nav').style.display = 'none';
 function updateGreeting() {
   const h = new Date().getHours();
   const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  document.querySelector('#page-home .greeting').innerHTML = `${greeting}, <span>${userData.name}</span>! 🌿`;
+  const greetingEl = document.querySelector('#page-home .greeting');
+  greetingEl.textContent = '';
+  greetingEl.appendChild(document.createTextNode(`${greeting}, `));
+  const span = document.createElement('span');
+  span.textContent = userData.name;
+  greetingEl.appendChild(span);
+  greetingEl.appendChild(document.createTextNode('! 🌿'));
 }
 
 // ══════════════════════════ TASK CHECK ══════════════════════════
@@ -1571,17 +1606,13 @@ async function emergencyExit() {
   document.getElementById('ai-penalty').classList.add('show');
 
   try {
-    const response = await fetch('/api/distraction/break-task', {
+    const data = await apiFetch('/api/distraction/break-task', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         minutes_elapsed: timerStartedAt ? Math.floor((Date.now() - timerStartedAt) / 60000) : 10,
-        task_name: currentTaskName || 'your task',
-        user_id: userData.userId || 1,
-        task_id: 1
+        task_name: currentTaskName || 'your task'
       })
     });
-    const data = await response.json();
     const bt = data.break_task || {};
     const taskText = (bt.title ? bt.title + ': ' : '') + (bt.instruction || 'Reflect on why you exited early.');
     document.getElementById('penalty-task-text').textContent = taskText;
@@ -1622,13 +1653,17 @@ function submitPenaltyAnswer() {
   let passed = false;
 
   if (task.verify_type === 'submitted') {
-    passed = userAnswer.length > 0;
+    passed = userAnswer.length >= 3;
   } else if (task.verify_type === 'exact_match') {
-    passed = userAnswer.toLowerCase() === String(task.answer || '').toLowerCase();
+    passed = userAnswer.replace(/\s+/g, '').toLowerCase() === String(task.answer || '').replace(/\s+/g, '').toLowerCase();
   } else if (task.verify_type === 'contains') {
     passed = userAnswer.toLowerCase().includes(String(task.answer || '').toLowerCase());
+  } else if (task.verify_type === 'numeric') {
+    const numA = parseFloat(userAnswer);
+    const numB = parseFloat(String(task.answer || ''));
+    passed = Number.isFinite(numA) && Number.isFinite(numB) && Math.abs(numA - numB) < 0.01;
   } else {
-    passed = userAnswer.length > 5; // fallback: any meaningful response
+    passed = false;
   }
 
   if (passed) {
@@ -1781,18 +1816,13 @@ async function admitDistraction() {
 }
 
 async function generateBreakTaskAI(minutesElapsed, taskName) {
-  const response = await fetch('/api/distraction/break-task', {
+  const data = await apiFetch('/api/distraction/break-task', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       minutes_elapsed: minutesElapsed,
-      task_name: taskName,
-      user_id: 1,
-      task_id: 1
+      task_name: taskName
     })
   });
-  const data = await response.json();
-  // Backend returns full object — extract just the break_task for UI
   const bt = data.break_task || {};
   return {
     title: bt.title,
@@ -1918,14 +1948,22 @@ function logDistraction(wasDistracted) {
 
 function updateDistractionLog() {
   const list = document.getElementById('distraction-log-list');
-  if (distractionLog.length === 0) { list.innerHTML = ''; return; }
-  list.innerHTML = distractionLog.slice(-4).reverse().map(d => `
-    <div class="distraction-log-item">
-      <div class="d-log-dot ${d.distracted ? 'caught' : 'returned'}"></div>
-      <div style="flex:1;font-size:0.78rem;">${d.distracted ? '😤 Distraction caught' : '✅ Work-related switch'} — ${d.task}</div>
-      <div style="font-size:0.7rem;color:var(--muted);">${d.time}</div>
-    </div>
-  `).join('');
+  list.textContent = '';
+  if (distractionLog.length === 0) return;
+  distractionLog.slice(-4).reverse().forEach(d => {
+    const item = document.createElement('div');
+    item.className = 'distraction-log-item';
+    const dot = document.createElement('div');
+    dot.className = 'd-log-dot ' + (d.distracted ? 'caught' : 'returned');
+    const txt = document.createElement('div');
+    txt.style.cssText = 'flex:1;font-size:0.78rem;';
+    txt.textContent = `${d.distracted ? '😤 Distraction caught' : '✅ Work-related switch'} — ${d.task}`;
+    const time = document.createElement('div');
+    time.style.cssText = 'font-size:0.7rem;color:var(--muted);';
+    time.textContent = d.time;
+    item.append(dot, txt, time);
+    list.appendChild(item);
+  });
 }
 
 // ══════════════════════════ ADD TASK (AI-POWERED) ══════════════════════════
@@ -1942,12 +1980,20 @@ function toggleVoice() {
   } else { btn.classList.remove('recording'); voiceActive = false; showToast('Voice not supported. Type your task!'); }
 }
 
-function toggleVoiceHabit() {
-  if ('webkitSpeechRecognition' in window) { const r = new webkitSpeechRecognition(); r.onresult = e => document.getElementById('habit-input').value = e.results[0][0].transcript; r.start(); }
+function _startSimpleVoice(inputId) {
+  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) { showToast('Voice input is not supported in this browser. Please type instead.'); return; }
+  try {
+    const r = new Ctor();
+    r.onresult = e => { document.getElementById(inputId).value = e.results[0][0].transcript; };
+    r.onerror = () => { showToast('Could not access microphone — please type your entry.'); };
+    r.start();
+  } catch {
+    showToast('Could not start voice input. Please type instead.');
+  }
 }
-function toggleVoiceLearning() {
-  if ('webkitSpeechRecognition' in window) { const r = new webkitSpeechRecognition(); r.onresult = e => document.getElementById('learning-input').value = e.results[0][0].transcript; r.start(); }
-}
+function toggleVoiceHabit() { _startSimpleVoice('habit-input'); }
+function toggleVoiceLearning() { _startSimpleVoice('learning-input'); }
 
 async function addTask() {
   const input = document.getElementById('new-task-input');
@@ -1961,13 +2007,10 @@ async function addTask() {
   document.getElementById('ai-tasks-result').classList.remove('show');
 
   try {
-    
-    const response = await fetch('/api/tasks/generate', {
+    const data = await apiFetch('/api/tasks/generate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: val, user_id: 1 })
+      body: JSON.stringify({ text: val })
     });
-    const data = await response.json();
     const tasks = data.tasks || [];
 
     loading.style.display = 'none';
@@ -1980,6 +2023,13 @@ async function addTask() {
     addTasksToMatrix(tasks);
     addTasksToList(tasks);
 
+    // Persist generated tasks to DB when authenticated
+    if (getAuthToken()) {
+      apiFetch('/api/tasks/save', {
+        method: 'POST',
+        body: JSON.stringify({ tasks })
+      }).catch(() => {});
+    }
   } catch (e) {
     loading.style.display = 'none';
     btn.disabled = false;
@@ -1996,17 +2046,31 @@ const quadrantEmoji = { 'Do First': '🔴', 'Schedule': '🔵', 'Delegate': '�
 
 function displayAITasks(tasks) {
   const container = document.getElementById('ai-tasks-result');
-  container.innerHTML = '<div style="font-family:\'Syne\',sans-serif;font-size:0.75rem;font-weight:700;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;">AI Prioritized ✦</div>';
+  container.textContent = '';
+  const heading = document.createElement('div');
+  heading.style.cssText = "font-family:'Syne',sans-serif;font-size:0.75rem;font-weight:700;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px;";
+  heading.textContent = 'AI Prioritized ✦';
+  container.appendChild(heading);
+
   tasks.forEach(t => {
     const color = quadrantColors[t.quadrant] || '#94a3b8';
-    container.innerHTML += `
-      <div class="ai-task-item">
-        <div class="ai-task-quadrant-dot" style="background:${color};box-shadow:0 0 6px ${color};"></div>
-        <div class="ai-task-text">
-          <div class="ai-task-name">${t.task}</div>
-          <div class="ai-task-meta">${quadrantEmoji[t.quadrant] || ''} ${t.quadrant} · ${t.time_est} · ${t.priority} priority · ${t.type}</div>
-        </div>
-      </div>`;
+    const row = document.createElement('div');
+    row.className = 'ai-task-item';
+    const dot = document.createElement('div');
+    dot.className = 'ai-task-quadrant-dot';
+    dot.style.background = color;
+    dot.style.boxShadow = `0 0 6px ${color}`;
+    const body = document.createElement('div');
+    body.className = 'ai-task-text';
+    const nm = document.createElement('div');
+    nm.className = 'ai-task-name';
+    nm.textContent = t.task;
+    const meta = document.createElement('div');
+    meta.className = 'ai-task-meta';
+    meta.textContent = `${quadrantEmoji[t.quadrant] || ''} ${t.quadrant} · ${t.time_est} · ${t.priority} priority · ${t.type}`;
+    body.append(nm, meta);
+    row.append(dot, body);
+    container.appendChild(row);
   });
   container.classList.add('show');
 }
@@ -2018,7 +2082,9 @@ function addTasksToMatrix(tasks) {
     if (el) {
       const div = document.createElement('div');
       div.className = 'matrix-mini-task';
-      div.innerHTML = `<span>✦</span> ${t.task}`;
+      const star = document.createElement('span');
+      star.textContent = '✦ ';
+      div.append(star, document.createTextNode(t.task));
       el.appendChild(div);
     }
   });
@@ -2029,23 +2095,37 @@ function addTasksToList(tasks) {
 }
 
 function addSimpleTask(name, type) {
-  const list = document.getElementById(type + '-tasks');
+  const safeType = type === 'physical' ? 'physical' : 'static';
+  const list = document.getElementById(safeType + '-tasks');
   const card = document.createElement('div');
-  card.className = 'task-card ' + (type === 'static' ? 'static-task' : 'physical-task');
+  card.className = 'task-card ' + (safeType === 'static' ? 'static-task' : 'physical-task');
   card.setAttribute('data-name', name);
   card.setAttribute('data-duration', '25');
-  card.innerHTML = `
-    <div class="task-check" onclick="event.stopPropagation();toggleCheck(this)"></div>
-    <div class="task-info">
-      <div class="task-name">${name}</div>
-      <div class="task-meta">AI added · ${type} task</div>
-    </div>
-    <span class="task-badge badge-${type}">${type === 'static' ? '25 min' : 'Physical'}</span>`;
-  if (type === 'static') {
+
+  const check = document.createElement('div');
+  check.className = 'task-check';
+  check.addEventListener('click', (e) => { e.stopPropagation(); toggleCheck(check); });
+
+  const info = document.createElement('div');
+  info.className = 'task-info';
+  const nm = document.createElement('div');
+  nm.className = 'task-name';
+  nm.textContent = name;
+  const meta = document.createElement('div');
+  meta.className = 'task-meta';
+  meta.textContent = `Added · ${safeType} task`;
+  info.append(nm, meta);
+
+  const badge = document.createElement('span');
+  badge.className = `task-badge badge-${safeType}`;
+  badge.textContent = safeType === 'static' ? '25 min' : 'Physical';
+
+  card.append(check, info, badge);
+  if (safeType === 'static') {
     card.addEventListener('click', function(e) { if (!e.target.classList.contains('task-check')) openTimer(card); });
   }
   list.appendChild(card);
-  switchTab(type);
+  switchTab(safeType);
 }
 
 // ══════════════════════════ CHALLENGE ══════════════════════════
@@ -2073,6 +2153,12 @@ function startChallenge() {
   if (!val) { showToast('Please enter your habit first! 🌱'); return; }
   challengeHabit = val; challengeDay = 1;
   updateChallengeUI();
+  if (getAuthToken()) {
+    apiFetch('/api/tasks/streak', {
+      method: 'POST',
+      body: JSON.stringify({ day: challengeDay, habit: challengeHabit })
+    }).catch(() => {});
+  }
   showToast('21-Day challenge started! 🌱 Day 1 begins now!', 'green');
 }
 
@@ -2102,17 +2188,14 @@ async function addLearning() {
   loading.style.display = 'flex';
 
   try {
-    const response = await fetch('/api/reflection/submit', {
+    const data = await apiFetch('/api/reflection/submit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        user_id: 1,
         date: new Date().toISOString().split('T')[0],
         text: val
-    })
-  });
-const data = await response.json();
-const insights = data.insights || [];
+      })
+    });
+    const insights = data.insights || [];
 
     btn.disabled = false;
     loading.style.display = 'none';
@@ -2147,16 +2230,35 @@ function detectCategoryFallback(text) {
 
 function renderLearnings(filter) {
   const container = document.getElementById('learning-results');
-  container.innerHTML = '';
+  container.textContent = '';
   const filtered = filter === 'all' ? learnings : learnings.filter(l => l.cat === filter);
-  if (filtered.length === 0) { container.innerHTML = '<div class="empty-state">No learnings in this category yet</div>'; return; }
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No learnings in this category yet';
+    container.appendChild(empty);
+    return;
+  }
   filtered.forEach(l => {
     const item = document.createElement('div');
     item.className = 'learning-item';
-    item.innerHTML = `
-      <div class="learning-dot" style="background:${l.color};box-shadow:0 0 6px ${l.color};"></div>
-      <div style="flex:1;">${l.text}${l.nudge ? `<div style="font-size:0.72rem;color:var(--muted);margin-top:3px;font-style:italic;">${l.nudge}</div>` : ''}</div>
-      <span style="font-size:0.65rem;color:${l.color};font-family:'Syne',sans-serif;font-weight:700;">${l.cat}</span>`;
+    const dot = document.createElement('div');
+    dot.className = 'learning-dot';
+    dot.style.background = l.color;
+    dot.style.boxShadow = `0 0 6px ${l.color}`;
+    const body = document.createElement('div');
+    body.style.flex = '1';
+    body.textContent = l.text;
+    if (l.nudge) {
+      const nudge = document.createElement('div');
+      nudge.style.cssText = 'font-size:0.72rem;color:var(--muted);margin-top:3px;font-style:italic;';
+      nudge.textContent = l.nudge;
+      body.appendChild(nudge);
+    }
+    const cat = document.createElement('span');
+    cat.style.cssText = `font-size:0.65rem;color:${l.color};font-family:'Syne',sans-serif;font-weight:700;`;
+    cat.textContent = l.cat;
+    item.append(dot, body, cat);
     container.appendChild(item);
   });
 }
@@ -2178,16 +2280,14 @@ async function sendChat() {
   const typing = appendMsg('Thinking…', 'bot typing');
 
   try {
-    const response = await fetch('/api/chatbot/', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({
-    session_id: chatSessionId,
-    message: msg
-  })
-});
-const data = await response.json();
-const reply = data.bot_reply || 'Try again in a moment!';
+    const data = await apiFetch('/api/chatbot/', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: chatSessionId,
+        message: msg
+      })
+    });
+    const reply = data.bot_reply || 'Try again in a moment!';
     typing.remove();
     appendMsg(reply, 'bot');
   } catch (e) {
@@ -2234,28 +2334,29 @@ document.querySelectorAll('.physical-task').forEach(card => {
 
 // ══════════════════════════ INIT ══════════════════════════
 async function loadUserData() {
-  try {
-    const res = await fetch('/api/tasks/get-user?user_id=1');
-    const data = await res.json();
-    if (data.user) {
-      userData.userId = data.user.id;
-      userData.name   = data.user.name;
-      userData.age    = data.user.age;
-      userData.hp     = data.user.hp ?? 100;
-      userData.xp     = data.user.xp ?? 0;
+  if (getAuthToken()) {
+    try {
+      const data = await apiFetch('/api/tasks/get-user');
+      if (data.user) {
+        userData.userId = data.user.id;
+        userData.name   = data.user.name;
+        userData.age    = data.user.age;
+        userData.hp     = data.user.hp ?? 100;
+        userData.xp     = data.user.xp ?? 0;
+      }
+      if (data.challenge) {
+        challengeDay   = data.challenge.day   ?? 1;
+        challengeHabit = data.challenge.habit ?? '';
+      }
+      if (data.learnings) {
+        learnings = data.learnings.map(l => ({
+          text: l.text, cat: l.category,
+          color: catColors[l.category] || '#94a3b8', nudge: l.nudge
+        }));
+      }
+    } catch(e) {
+      console.log('Session load skipped:', e);
     }
-    if (data.challenge) {
-      challengeDay   = data.challenge.day   ?? 1;
-      challengeHabit = data.challenge.habit ?? '';
-    }
-    if (data.learnings) {
-      learnings = data.learnings.map(l => ({
-        text: l.text, cat: l.category,
-        color: catColors[l.category] || '#94a3b8', nudge: l.nudge
-      }));
-    }
-  } catch(e) {
-    console.log('DB load failed, using defaults:', e);
   }
   // Always run UI updates after load attempt
   updateStats();
