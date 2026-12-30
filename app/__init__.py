@@ -77,6 +77,7 @@ def create_app(config_name: str | None = None) -> Flask:
     limiter = create_rate_limiter(
         backend=str(app.config.get("RATE_LIMIT_BACKEND", "memory")),
         redis_url=str(app.config.get("RATE_LIMIT_REDIS_URL", "")),
+        env=str(app.config.get("ENV", "development")),
     )
 
     @app.before_request

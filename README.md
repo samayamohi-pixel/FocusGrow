@@ -77,8 +77,8 @@ pytest
 | `SESSION_TOKEN_MAX_AGE` | `2592000` (30d) | Signed token lifetime in seconds |
 | `CORS_ORIGINS` | dev: `http://127.0.0.1:5000,http://localhost:5000`; staging/prod: *(empty)* | Comma-separated allowed frontend origin(s). Set your real deployed domain here; wildcard `*` is **rejected in production** |
 | `RATE_LIMIT_ENABLED` | `true` | Enable per-IP rate limiting (`false` in testing) |
-| `RATE_LIMIT_BACKEND` | `memory` | `memory` (single-process dev/demo) or `redis` (multi-worker prod; requires optional `redis` package) |
-| `RATE_LIMIT_REDIS_URL` | *(empty)* | Redis connection URL when `RATE_LIMIT_BACKEND=redis` (falls back safely to memory if unavailable) |
+| `RATE_LIMIT_BACKEND` | `memory` | `memory` (default in dev/demo) or `redis` (multi-worker prod; requires optional `redis` package) |
+| `RATE_LIMIT_REDIS_URL` | *(empty)* | **Required in production when `RATE_LIMIT_BACKEND=redis`**. In production, missing or unreachable Redis fails fast at startup and fails closed (`429`) on mid-request outages rather than silently downgrading to memory. In dev/testing/staging, it falls back to memory with a warning. |
 | `RATE_LIMIT_DEFAULT` | `120` | Requests per minute per hashed IP on general `/api/*` routes |
 | `RATE_LIMIT_STRICT` | `30` | Requests per minute per hashed IP on auth and AI routes |
 | `DATABASE_PATH` | `<project_root>/focusgrow.db` | Absolute or relative SQLite database path |

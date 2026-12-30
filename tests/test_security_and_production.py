@@ -302,6 +302,7 @@ def test_rate_limiter_enforces_429(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "rl.db"))
     monkeypatch.setenv("SECRET_KEY", "a-very-strong-persistent-secret-key-123456")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("RATE_LIMIT_BACKEND", "memory")
     monkeypatch.setenv("RATE_LIMIT_STRICT", "2")
     monkeypatch.setenv("RATE_LIMIT_DEFAULT", "5")
     rl_app = create_app("development")
@@ -311,3 +312,77 @@ def test_rate_limiter_enforces_429(monkeypatch, tmp_path: Path):
     third = c.post("/api/tasks/generate", json={"text": "c"})
     assert third.status_code == 429
     assert "Retry-After" in third.headers
+
+
+def test_redis_rate_limiter_policy(monkeypatch, tmp_path: Path):
+    import sys
+    import types
+
+    from app.rate_limit import InMemoryRateLimiter, RedisRateLimiter, create_rate_limiter
+
+    # 1. Not configured in development -> stays memory fallback cleanly
+    assert isinstance(create_rate_limiter("redis", "", env="development"), InMemoryRateLimiter)
+
+    # 2. Missing RATE_LIMIT_REDIS_URL in production -> fails fast (no silent downgrade)
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "prod_rl.db"))
+    monkeypatch.setenv("SECRET_KEY", "a-very-strong-persistent-secret-key-123456")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    monkeypatch.setenv("RATE_LIMIT_BACKEND", "redis")
+    monkeypatch.delenv("RATE_LIMIT_REDIS_URL", raising=False)
+    with pytest.raises(RuntimeError, match="RATE_LIMIT_REDIS_URL"):
+        create_app("production")
+
+    # 3. Configured but unreachable in production -> fails fast (no silent downgrade)
+    fake_down = types.SimpleNamespace(
+        Redis=types.SimpleNamespace(
+            from_url=lambda *_a, **_kw: MagicMock(ping=MagicMock(side_effect=ConnectionError("down")))
+        )
+    )
+    monkeypatch.setitem(sys.modules, "redis", fake_down)
+    monkeypatch.setenv("RATE_LIMIT_REDIS_URL", "redis://unreachable:6379/0")
+    with pytest.raises(RuntimeError, match="unreachable"):
+        create_app("production")
+
+    # 4. Configured and reachable -> enforces 429 + Retry-After and fails closed on mid-request error
+    state = {"count": 0, "ttl": 45, "fail": False}
+
+    class FakePipeline:
+        def incr(self, _k):
+            return self
+
+        def ttl(self, _k):
+            return self
+
+        def execute(self):
+            if state["fail"]:
+                raise ConnectionError("lost connection")
+            state["count"] += 1
+            return state["count"], state["ttl"]
+
+    class FakeClient:
+        def ping(self):
+            return True
+
+        def pipeline(self, transaction=True):
+            return FakePipeline()
+
+        def expire(self, _k, _s):
+            return True
+
+    fake_ok = types.SimpleNamespace(Redis=types.SimpleNamespace(from_url=lambda *_a, **_kw: FakeClient()))
+    monkeypatch.setitem(sys.modules, "redis", fake_ok)
+    monkeypatch.setenv("RATE_LIMIT_STRICT", "1")
+    prod_rl_app = create_app("production")
+    assert isinstance(create_rate_limiter("redis", "redis://ok:6379/0", env="production"), RedisRateLimiter)
+
+    c = prod_rl_app.test_client()
+    assert c.post("/api/tasks/generate", json={"text": "first"}).status_code == 200
+    limited = c.post("/api/tasks/generate", json={"text": "second"})
+    assert limited.status_code == 429
+    assert limited.headers.get("Retry-After") == "45"
+
+    # Mid-request Redis outage fails closed (429 + Retry-After) instead of allowing unlimited traffic
+    state["fail"] = True
+    outage = c.post("/api/tasks/generate", json={"text": "third"})
+    assert outage.status_code == 429
+    assert outage.headers.get("Retry-After") == "60"
